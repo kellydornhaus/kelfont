@@ -6,6 +6,8 @@ Font families by Kelly Dornhaus Games LLC, licensed under the [SIL Open Font Lic
 
 - **Kelblok** — A bold, geometric display typeface with a blocky structure and subtly rounded corners
 - **Kelblop** — A bold, geometric display typeface with rounded forms and a friendly character
+- **Keldom** — Broad capitals with a band of jewels. [Build Display and Text](sources/keldom/README.md)
+- **Keldal** — Tall capitals with pointed windows. [Build Display and Text](sources/keldal/README.md)
 
 ## Repository Structure
 
@@ -25,7 +27,7 @@ To add a new family, create a new directory under `ofl/` and `sources/` followin
 
 ## Building
 
-Fonts are built from source using [Google Fonts tools](https://github.com/googlefonts/gftools):
+Check Kelblok and Kelblop using [Google Fonts tools](https://github.com/googlefonts/gftools):
 
 ```
 pip install gftools fontbakery
