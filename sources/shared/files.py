@@ -146,7 +146,7 @@ def within(small, large):
 
 # signs with much ink in little room change less than the letters, as signs do
 CALM = dict.fromkeys(["ampersand", "sterling", "Euro", "dollar", "section"], 0.55)
-CALM |= {"at": 0.35}
+CALM |= {"at": 0.5}
 CALM |= dict.fromkeys(["O_O", "o_o", "joinOO", "joinoo"], 0.75)
 CALM |= dict.fromkeys(["M.arch", "m.arch", "W.arch", "w.arch"], 0.85)
 CALM |= dict.fromkeys(["braceleft", "braceright"], 0.4)
@@ -220,6 +220,14 @@ def inlay(name, contours, scale):
                 if j == k or within(p, flats[k]):
                     out[j] = "blade" if beam else "top" if top else "own"
     return out
+
+
+def unbarred(source, name):
+    """The outline of a barred zero without its bar."""
+    if ".slash" not in name:
+        return None
+    plain = name.replace(".slash", "")
+    return source[plain if plain in source else plain.replace(".tnum", ".tab")][0]
 
 
 def drawn(job):
@@ -572,8 +580,7 @@ def style_files(family, style, out, pool):
     lo, hi = family.ends
     masters = {family.present: Master(family, source)}
     for w, change in ((lo, family.light), (hi, family.heavy)):
-        bare = lambda n: source[n.replace(".slash", "")][0] if ".slash" in n else None
-        jobs = [(family, n, c, a, change, bare(n)) for n, (c, a) in source.items()]
+        jobs = [(family, n, c, a, change, unbarred(source, n)) for n, (c, a) in source.items()]
         new = dict(zip(names, pool.map(drawn, jobs, chunksize=24)))
         masters[w] = Master(family, new, change)
 

@@ -156,7 +156,7 @@ def gain(edges, at, n, change, scale, t=None, straight=False):
 
 def held(p, n, heights, scale):
     """True on a foot or a head, which stay on their lines."""
-    if abs(n[1]) < 0.9:
+    if abs(n[1]) < 0.9 or not heights:
         return False
     if n[1] < 0:
         return -26 * scale <= p[1] <= 24 * scale
@@ -165,6 +165,8 @@ def held(p, n, heights, scale):
 
 def near(p, n, heights, scale):
     """How freely a curve moves near a foot or a head: 0 on the line, 1 well away from it."""
+    if not heights:
+        return 1.0
     lines = [-p[1]] if n[1] < 0 else [p[1] - h for h in heights]
     d = min((abs(v) for v in lines), default=1e9)
     far = float(np.interp(d, [24 * scale, 110 * scale], [0, 1]))
