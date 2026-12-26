@@ -197,17 +197,21 @@ BY_HAND = {
     ("Keldal", "onehalf", False): [(538, 58, -3, -3), (654, 58, None, -3)],
     ("Keldom", "q.sword", True): [(934, 510, None, 35)],
     ("Keldal", "joinOO", True): [(x, y, None, d) for x in (570, 562) for y, d in ((119, -8), (108, -8), (641, 8), (652, 8))],
+    ("Keldal", "joinLo", True): [(288, y, 9, None) for y in (341, 363)] + [(388, y, 24, None) for y in (341, 363)],
+    ("Keldom", "L_o", True): [(576, 644, 12, None), (767, 644, 44, None)],
+    ("Keldal", "K.tail", True): [(584, 6, 32, None)],
+    ("Keldal", "k.tail", False): [(302, 331, 2, 4), (431, 4, -3, None)],
     ("Keldal", "joinoo", True): [(442, 81, None, -5), (442, 471, None, 5)],
     ("Keldom", "R.sword", True): [(655, 560, 35, None), (696, 567, 35, -27), (736, 560, 35, -27)],
     ("Keldom", "b", True): [(870, 558, 60, 8)],
     ("Keldom", "K", True): [(486, 623, 46, 110), (559, 1340, 46, None), (488, 597, 46, 110), (488, 990, 46, 0), (558, 1360, 46, None), (558, 1400, 46, 0)],
     ("Keldom", "m_e", True): [(1211, 739, None, -75), (1211, 730, None, -75)],
     ("Keldom", "ampersand", True): [(100, 113, -48, -20), (268, 15, -30, -9), (1251, 333, 6, 60)],
-    ("Keldom", "sterling", True): [(125, 128, -16, None), (413, 558, -47, None), (698, 558, 45, None), (698, 540, 45, None), (696, 692, 46, None), (414, 540, -44, None)],
+    ("Keldom", "sterling", True): [(1055, 1016, -5, None), (1037, 1013, -5, None), (125, 128, -16, None), (413, 558, -47, None), (698, 558, 45, None), (698, 540, 45, None), (696, 692, 46, None), (414, 540, -44, None)],
     ("Keldom", "braceleft", True): [(132, y, -5, 0) for y in (697, 685, 615, 603)] + [(80, 650, -5, 0)],
     ("Keldom", "braceright", True): [(546, y, 5, 0) for y in (697, 685, 615, 603)] + [(598, 650, 5, 0)],
     ("Keldom", "a", True): [(270, 205, 54, None), (295, 189, 53, None)],
-    ("Keldal", "k.tail", True): [(187, 166, None, -8), (234, 199, -3, -6), (236, 202, -3, -6)],
+    ("Keldal", "k.tail", True): [(431, 4, 26, None), (187, 166, None, -8), (234, 199, -3, -6), (236, 202, -3, -6)],
     ("Keldal", "two", False): [(373, 123, None, -4), (128, 123, -9, -4)],
     ("Keldal", "R", True): [(592, 0, -24, 0), (431, 346, 8, 0), (668, 0, 8, 0), (668, 14, 8, 4)],
     ("Keldal", "four", True): [(111, 248, 6, None)],
@@ -456,11 +460,11 @@ def drawn(job):
         dx = 40 * change.up * family.scale
         cs = [[s + (dx, 0) for s in c] if k == "blade" else c for c, k in zip(cs, kinds)]
     if name in ("L_a", "L_A") and change.up > 0:
-        # the small A keeps clear of the stem of the L
+        # the small A keeps clear of the stem and the foot of the L
         x = max(contours, key=area)[0][0][0] + 200 * family.scale
         off = 75 * change.up * family.scale
         cs = [
-            [s + (off, 0) for s in c] if flat(o)[:, 0].min() > x else c
+            [s + (off, 0.4 * off) for s in c] if flat(o)[:, 0].min() > x else c
             for c, o in zip(cs, contours)
         ]
     if raised(name) or name.endswith(".dnom"):
