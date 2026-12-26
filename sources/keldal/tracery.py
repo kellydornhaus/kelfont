@@ -1,4 +1,4 @@
-"""Keldal 1.000. Run with -i to proof arbitrary strings from the saved OTF."""
+"""Keldal. Run with -i to proof arbitrary strings from the saved OTF."""
 
 import math
 import string
@@ -15,6 +15,7 @@ from fontTools.pens.t2CharStringPen import T2CharStringPen
 from PIL import Image, ImageDraw
 
 NAME = "Keldal"
+VERSION = "2.000"
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "dist"
 OTF = DIST / "Keldal-Display.otf"
@@ -2207,9 +2208,9 @@ def build(style="Display"):
             0: "Copyright 2026 The Keldal Project Authors (https://github.com/kellydornhaus/kelfont)",
             1: NAME,
             2: style,
-            3: "1.000;KELD;" + ps,
+            3: f"{VERSION};KELD;{ps}",
             4: NAME + " " + style,
-            5: "Version 1.000",
+            5: f"Version {VERSION}",
             6: ps,
             8: "Kelly Dornhaus Games LLC",
             9: "Kelly Dornhaus",
@@ -2230,6 +2231,7 @@ def build(style="Display"):
         achVendID="KELD",
         fsType=0,
     )
+    fb.font["head"].fontRevision = float(VERSION)
     fb.setupPost()
     fb.setupCFF(
         ps,
@@ -2237,7 +2239,7 @@ def build(style="Display"):
             "FullName": NAME + " " + style,
             "FamilyName": NAME,
             "Weight": "SemiBold",
-            "version": "1.000",
+            "version": VERSION,
         },
         outlines,
         {},

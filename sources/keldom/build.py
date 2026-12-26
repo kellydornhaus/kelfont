@@ -24,7 +24,7 @@ from spacing import SPACES, TABULAR, Spacer, kerning, sides
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DIST = os.path.join(HERE, "dist")
-VERSION = "1.000"
+VERSION = "2.000"
 NAMES = {
     "copyright": "Copyright 2026 The Keldom Project Authors (https://github.com/kellydornhaus/kelfont)",
     "manufacturer": "Kelly Dornhaus Games LLC",
@@ -148,7 +148,7 @@ def assemble(face, ttf):
     addOpenTypeFeaturesFromString(f, feature_code(face))
     f["OS/2"].recalcUnicodeRanges(f)
     f["OS/2"].recalcAvgCharWidth(f)
-    f["head"].fontRevision = 1.0
+    f["head"].fontRevision = float(VERSION)
     f["head"].created = f["head"].modified = timestampFromString("Fri Dec 25 12:00:00 2026")
     if ttf:
         f["head"].flags |= 8

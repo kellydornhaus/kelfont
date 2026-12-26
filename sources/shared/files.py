@@ -945,17 +945,22 @@ def places(font):
 # ---- files ------------------------------------------------------------------
 
 
+def unique(font, ps):
+    """The unique name of one file, with the version of the font it was made from."""
+    version = font["name"].getDebugName(5).split()[1]
+    return f"{version};{font['OS/2'].achVendID};{ps}"
+
+
 def rename(font, family, style, w):
     """Names of one further weight."""
     weight = family.names[w]
     name = font["name"]
     full = f"{family.name} {style} {weight}"
     ps = f"{family.name}-{style}{weight}"
-    vendor = font["OS/2"].achVendID
     for i, text in {
         1: full,
         2: "Regular",
-        3: f"1.000;{vendor};{ps}",
+        3: unique(font, ps),
         4: full,
         6: ps,
         16: family.name,
@@ -1064,7 +1069,7 @@ def style_files(family, style, out, pool):
         for i, text in {
             1: title,
             2: "Regular",
-            3: f"1.000;{f['OS/2'].achVendID};{short}-Variable",
+            3: unique(f, f"{short}-Variable"),
             4: title,
             6: f"{short}-Variable",
         }.items():
