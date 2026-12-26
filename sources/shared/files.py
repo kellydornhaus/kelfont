@@ -134,8 +134,13 @@ RAISED = {"uni00B9", "uni00B2", "uni00B3", *(f"uni{i:04X}" for i in range(0x2070
 SMALL_PRINT = {"onehalf", "onequarter", "threequarters", "percent", "perthousand", "ordfeminine", "ordmasculine", "copyright", "registered", "trademark", "uni2116", "numero", "at", "at.case", "currency", "degree", "section"}  # fmt: skip
 LETTER_SIGNS = {"uni2116", "numero", "trademark"}  # with the windows of their letters
 FLARED = {"dagger", "daggerdbl", "paragraph", "plus", "plusminus", "multiply", "divide", "equal", "underscore", "numbersign", "currency", "Dcroat", "dcroat", "Eth", "eth", "Lslash", "lslash", "Hbar", "hbar", "Tbar", "tbar", "uni0166", "uni0167"}  # fmt: skip
+CURVED = r"([Ss](acute|caron|cedilla|circumflex)?|uni021[89]|S_T|s_t|dollar)\b"
 ORNAMENTS = {"crown", "dividerleft", "dividerright", "dividermiddle", "leaf", "star"}
 ORNAMENTS |= {f"uniE00{i}" for i in range(6)}
+
+
+def body(contours):
+    return max(range(len(contours)), key=lambda k: area(contours[k]))
 
 
 def raised(name):
@@ -187,7 +192,7 @@ BY_HAND = {
     ("Keldom", "M_E", True): [(1612, 1064, -42, -120), (1614, 990, -38, -150), (1585, 1120, -48, -130), (1592, 990, -53, -95)],
     ("Keldom", "question", True): [(396, 378, None, 12), (592, 378, None, 12), (381, 378, None, 10), (607, 378, None, 10)],
     ("Keldal", "g", True): [(525, 249, 15, 0), (525, 259, 15, None), (318, 259, -10, None), (318, 196, -10, -4), (331, 196, -7, -4), (318, 178, -10, -4), (331, 178, -7, -4)],
-    ("Keldal", "joinME", True): [(522, 744, -16, -4), (522, 16, -9, 4)],
+    ("Keldal", "joinME", True): [(512, 744, -22, -4), (522, 16, -9, 4), (523, 744, -22, -4), (523, 16, -13, 4)],
     ("Keldom", "Z", True): [(1240, 1248, 45, None), (1240, 1284, 50, None), (1240, 1400, 48, 0), (4, 0, -48, 0), (4, 152, -45, None), (4, 116, -50, None)],
     ("Keldom", "z", True): [(924, 888, 32, None), (924, 920, 40, None), (924, 1020, 36, 0), (4, 0, -36, 0), (4, 132, -32, None), (4, 100, -40, None)],
     ("Keldom", "seven", True): [(1088, 1248, 60, None), (1088, 1284, 55, None), (1088, 1400, 57, 0)],
@@ -217,18 +222,19 @@ BY_HAND = {
     ("Keldom", "section", True): [(901, 371, 22, 0), (903, 368, 22, 0), (954, 490, 22, None), (143, 959, -22, 0), (141, 962, -22, 0), (90, 840, -22, None), (695, 288, -20, -28)],
     ("Keldal", "s", False): [(145, 443, -14, -9), (437, 165, -17, -9), (38, 409, 16, 9), (327, 114, 14, 9)],
     ("Keldal", "S", False): [(163, 625, -16, -8), (572, 223, -21, -8), (40, 567, 19, 8), (437, 156, 17, 8)],
-    ("Keldal", "Eng", False): [(529, -9, 8, None), (491, -9, 8, None)],
+    ("Keldal", "Eng", False): [(x, -9, 2, None) for x in (480, 491, 507, 529)],
     ("Keldom", "Dcroat", True): [(512, y, 104, None) for y in (642, 758)],
     ("Keldom", "Eth", True): [(512, y, 104, None) for y in (642, 758)],
     ("Keldom", "Hbar", True): [(x, y, None, d) for x in (72, 1668) for y, d in ((1165, 8), (1057, -11), (949, -30))] + [(174, 1138, None, 14), (1566, 1138, None, 14)] + [(x, y, None, d) for x in (58,) for y, d in ((1140, 6), (1057, -8), (974, -22))] + [(160, 1116, None, 8)],
     ("Keldom", "hbar", True): [(80, 864, None, 6), (90, 770, None, -8), (162, 842, None, 10), (62, 841, None, 6), (72, 770, None, -8), (145, 821, None, 8)],
     ("Keldom", "quotesingle", True): [(80, 1295, -22, None), (248, 1295, 22, None)],
+    ("Keldom", "paragraph", True): [(1210, 1284, 24, None), (1210, 1248, 28, None), (1210, 1400, 26, 0)],
     ("Keldom", "R.sword", True): [(655, 560, 35, None), (696, 567, 35, -27), (736, 560, 35, -27)],
     ("Keldom", "b", True): [(870, 558, 60, 8)],
     ("Keldom", "K", True): [(486, 623, 46, 110), (559, 1340, 46, None), (488, 597, 46, 110), (488, 990, 46, 0), (558, 1360, 46, None), (558, 1400, 46, 0)],
     ("Keldom", "m_e", True): [(1211, 739, None, -75), (1211, 730, None, -75)],
     ("Keldom", "ampersand", True): [(1274, 316, 2, 57), (100, 113, -48, -20), (268, 15, -30, -9), (1251, 333, 6, 60)],
-    ("Keldom", "sterling", True): [(705, 1128, 45, None), (697, 1142, 44, None), (1055, 1016, -5, None), (1037, 1013, -5, None), (125, 128, -16, None), (413, 558, -47, None), (698, 558, 45, None), (698, 540, 45, None), (696, 692, 46, None), (414, 540, -44, None)],
+    ("Keldom", "sterling", True): [(705, 1128, 46, None), (697, 1142, 46, None), (736, 1255, 24, -14), (1055, 1016, -5, None), (1037, 1013, -5, None), (125, 128, -16, None), (413, 558, -47, None)] + [(x, y, 47, None) for x, y in ((698, 558), (698, 540), (697, 674), (696, 692), (694, 415), (695, 439), (692, 971), (694, 887), (694, 896), (694, 940))] + [(414, 540, -44, None)],
     ("Keldom", "braceleft", True): [(132, y, -5, 0) for y in (697, 685, 615, 603)] + [(80, 650, -5, 0)],
     ("Keldom", "braceright", True): [(546, y, 5, 0) for y in (697, 685, 615, 603)] + [(598, 650, 5, 0)],
     ("Keldom", "a", True): [(270, 205, 54, None), (295, 189, 53, None)],
@@ -386,6 +392,16 @@ def inside(p, outline):
 
 def inlay(name, contours, scale):
     """What each contour is: "" for the letter, "in" for a stone or window, "own" for an ornament."""
+    if name in ("uni00B3", "uni00B9") and len(contours) > 1:
+        return ["" if area(c) == max(map(area, contours)) else "in" for c in contours]
+    if name in ("onequarter", "onehalf", "threequarters"):
+        # the bent window of the 2 and the opening of the 4 follow the edges
+        return [
+            "in"
+            if area(c) < 0 and sum(len(s) == 2 for s in c) < 3 and width(c) < 27 * scale
+            else ""
+            for c in contours
+        ]
     if (
         raised(name)
         or name in SMALL_PRINT - LETTER_SIGNS
@@ -481,7 +497,7 @@ def drawn(job):
         dy = float(np.median([p[:, 1].min() for p in tall]))
         heights = (float(np.median([p[:, 1].max() for p in tall])) - dy,)
     change = replace(change, up=change.up * calm, level=change.level * calm)
-    if change.up > 0 and family.name == "Keldom" and re.match(r"(S|s|S_T|s_t|dollar)\b", name):
+    if change.up > 0 and family.name == "Keldom" and re.match(CURVED, name):
         change = replace(change, stones=0.4)  # the row of jewels is tight on this bend
     elif name == "Euro" and family.name == "Keldal":
         change = replace(change, stones=0.3)
@@ -592,10 +608,19 @@ def drawn(job):
                 mid = (flat(cs[k]).min(0) + flat(cs[k]).max(0)) / 2
                 grow = 1.15 if area(c) < 0 else 1
                 cs[k] = [(q - mid) * grow + mid + up for q in cs[k]]
-    if family.name == "Keldal" and name == "k.tail" and change.up < 0:
+    if family.name == "Keldal" and name in ("k.tail", "R.tail") and change.up < 0:
         # the slit leaves a full strip on its right
         low = [flat(c)[:, 1].min() < -20 and area(c) < 0 for c in contours]
         cs = [[s - (7, 8) for s in c] if k else c for c, k in zip(cs, low)]
+    if family.name == "Keldom" and re.match(CURVED, name) and len(cs) > 5 and change.up > 0:
+        # the last drop stays clear of the leaf above it
+        holes = [k for k, c in enumerate(contours) if area(c) < 0 and kinds[k]]
+        far = flat(contours[body(contours)])[:, 0].min() + 1100
+        last = min(
+            (k for k in holes if flat(contours[k])[:, 0].min() < far),
+            key=lambda k: flat(contours[k])[:, 1].min(),
+        )
+        cs[last] = [s + np.array([8, -16]) * change.up for s in cs[last]]
     if name in ("R.sword", "r.sword") and change.up > 0:
         # the sword keeps clear of the foot
         dx = 40 * change.up * family.scale
