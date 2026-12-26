@@ -132,6 +132,8 @@ def width(c):
 
 RAISED = {"uni00B9", "uni00B2", "uni00B3", *(f"uni{i:04X}" for i in range(0x2070, 0x207A))}
 SMALL_PRINT = {"onehalf", "onequarter", "threequarters", "percent", "perthousand", "ordfeminine", "ordmasculine", "copyright", "registered", "trademark", "uni2116", "numero", "at", "at.case", "currency", "degree", "section"}  # fmt: skip
+LETTER_SIGNS = {"uni2116", "numero", "trademark"}  # with the windows of their letters
+FLARED = {"dagger", "daggerdbl", "paragraph", "plus", "plusminus", "multiply", "divide", "equal", "underscore", "numbersign", "currency", "Dcroat", "dcroat", "Eth", "eth", "Lslash", "lslash", "Hbar", "hbar", "Tbar", "tbar", "uni0166", "uni0167"}  # fmt: skip
 ORNAMENTS = {"crown", "dividerleft", "dividerright", "dividermiddle", "leaf", "star"}
 ORNAMENTS |= {f"uniE00{i}" for i in range(6)}
 
@@ -146,7 +148,7 @@ def within(small, large):
 
 # signs with much ink in little room change less than the letters, as signs do
 CALM = dict.fromkeys(["Euro", "dollar", "section", "sterling"], 0.7)
-CALM |= {"at": 0.5, "ampersand": 0.7}
+CALM |= {"at": 0.5, "currency": 0.6, "ampersand": 0.7}
 CALM |= dict.fromkeys(
     [
         "guillemotleft",
@@ -163,7 +165,7 @@ CALM |= dict.fromkeys(["L_a", "L_A"], 0.7)
 CALM |= dict.fromkeys(["S_T", "s_t", "M_E", "m_e", "F_F", "f_f", "L_o", "L_O"], 0.8)
 CALM |= dict.fromkeys(["O_O", "o_o", "joinOO", "joinoo"], 0.65)
 CALM |= dict.fromkeys(["M.arch", "m.arch", "W.arch", "w.arch"], 0.85)
-CALM |= dict.fromkeys(["braceleft", "braceright"], 0.25)
+CALM |= dict.fromkeys(["braceleft", "braceright"], 0.4)
 CALM |= dict.fromkeys(["four.sups", "four.dnom", "uni2074"], 0.75)
 CALM |= dict.fromkeys(["one", "one.tnum", "seven", "four", "four.tnum", "seven.tnum"], 0.85)
 CALM |= dict.fromkeys(["Oslash", "oslash", "Hbar", "hbar", "yen", "cent"], 0.8)
@@ -212,6 +214,7 @@ BY_HAND = {
     ("Keldom", "Euro", True): [(x, y, -40, None) for x, ys in ((90, (883, 727, 673, 517, 929, 751, 649, 471)), (100, (805, 595, 840, 560))) for y in ys],
     ("Keldom", "S_T", True): [(1216, 367, 12, None), (1204, 367, 12, None)] + [(x, y, -46, None) for x, y in ((1301, 0), (1301, 60), (1293, 0), (1293, 40))],
     ("Keldom", "s_t", True): [(926, 267, 8, None)],
+    ("Keldom", "section", True): [(901, 371, 22, 0), (903, 368, 22, 0), (954, 490, 22, None), (143, 959, -22, 0), (141, 962, -22, 0), (90, 840, -22, None), (695, 288, -20, -28)],
     ("Keldom", "R.sword", True): [(655, 560, 35, None), (696, 567, 35, -27), (736, 560, 35, -27)],
     ("Keldom", "b", True): [(870, 558, 60, 8)],
     ("Keldom", "K", True): [(486, 623, 46, 110), (559, 1340, 46, None), (488, 597, 46, 110), (488, 990, 46, 0), (558, 1360, 46, None), (558, 1400, 46, 0)],
@@ -316,6 +319,15 @@ def spread(contours, gap):
     return out
 
 
+def apart(name, contours, family, change):
+    """The two halves of a double quote keep their gap."""
+    if not name.startswith("quotedbl") or len(contours) != 2:
+        return contours
+    left = min((0, 1), key=lambda k: flat(contours[k])[:, 0].min())
+    dx = max(change.up, 0) * 45 * family.scale
+    return [[s + (-dx if k == left else dx, 0) for s in c] for k, c in enumerate(contours)]
+
+
 def swollen(c, change, scale, share=0.55):
     """A dot grows evenly from its middle, or from the line it stands on."""
     p = flat(c)
@@ -336,7 +348,11 @@ def inside(p, outline):
 
 def inlay(name, contours, scale):
     """What each contour is: "" for the letter, "in" for a stone or window, "own" for an ornament."""
-    if raised(name) or name in SMALL_PRINT or name.endswith((".plain", ".plain.tnum", ".dnom")):
+    if (
+        raised(name)
+        or name in SMALL_PRINT - LETTER_SIGNS
+        or name.endswith((".plain", ".plain.tnum", ".dnom"))
+    ):
         return [""] * len(contours)
     out, flats = [], [flat(c) for c in contours]
     for c in contours:
@@ -433,6 +449,10 @@ def drawn(job):
         change = replace(change, stones=0.3)
     elif change.up < 0 and family.name == "Keldal":
         change = replace(change, stones=1.4)  # or the walls beside them get too thin
+    if family.name == "Keldom" and name == "section":
+        change = replace(change, up=change.up * 0.75, level=change.level * 0.75)
+    if family.name == "Keldom" and name.split(".")[0] in FLARED:
+        change = replace(change, flares=True)
     if raised(name):
         dy = family.heights[0] - family.small
     if raised(name) or name.endswith(".dnom"):
@@ -443,7 +463,7 @@ def drawn(job):
         side = max(side, 0) + 40 * abs(change.up) * family.scale
     cs = [[s - (0, dy) for s in c] for c in contours]
     if name == "asterisk":
-        cs = [swollen(c, change, family.scale, 0.3) for c in contours]
+        cs = [swollen(c, change, family.scale, 0.5) for c in contours]
         return [[s + (side, 0) for s in c] for c in cs], advance * change.wide + 2 * side
     if name.split(".")[0] in ("slash", "fraction", "backslash"):
         cs = [broader(c, change) for c in contours]
@@ -459,7 +479,7 @@ def drawn(job):
             out.append([(s - (0, mid)) * k + (side, mid) for s in c])
         return out, advance * change.wide + 2 * side
     if COMMA.match(name):
-        cs = [swollen(c, change, family.scale, 0.75) for c in contours]
+        cs = apart(name, [swollen(c, change, family.scale, 0.75) for c in contours], family, change)
         return [[s + (side, 0) for s in c] for c in cs], advance * change.wide + 2 * side
     if name in ROUND:
         heights = ()
@@ -467,7 +487,7 @@ def drawn(job):
     split = name in ("percent", "onequarter", "onehalf", "threequarters", "perthousand")
     if re.search("tilde|hungarumlaut", name.lower()):
         # these are too thin and close to change as much as a letter
-        share = 0.3 if "tilde" in name.lower() else 0
+        share = 0.7 if "tilde" in name.lower() else 0.5
         waves = [k for k, c in enumerate(cs) if wave(c, family.scale)]
         less = replace(change, up=change.up * share, level=change.level * share)
         wavy = {k: reweigh([cs[k]], [""], less, (), family.scale)[0] for k in waves}
@@ -479,7 +499,7 @@ def drawn(job):
     dots = [not k and dot(c, family.scale) for c, k in zip(cs, kinds)]
     rest = [i for i, d in enumerate(dots) if not d and i not in wavy]
     if re.search("cedilla|ogonek", name):
-        quiet = (-2 * family.scale, 0)
+        quiet = (-2 * family.scale, 0.5)
     elif family.name == "Keldom" and re.match(r"[Qq]\b", name) and not name.endswith(".sword"):
         quiet = (-30 * family.scale, 0.4)
     else:
@@ -508,6 +528,7 @@ def drawn(job):
     ]
     if name.endswith(".word") and change.up > 0:
         cs = spread(cs, 120 * change.up * family.scale / 2)
+    cs = apart(name, cs, family, change)
     if name in ("R.sword", "r.sword") and change.up > 0:
         # the sword keeps clear of the foot
         dx = 40 * change.up * family.scale

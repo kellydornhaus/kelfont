@@ -24,6 +24,7 @@ class Change:
     level: float  # and a level one
     wide: float  # the whole letter is widened by this first
     air: float  # share of the gain that is added to the sides
+    flares: bool = False  # the ends of arms flare, as in signs
     stones: float = 1  # how much stones and windows follow the width of their stroke
 
 
@@ -342,6 +343,19 @@ def moves(contours, change, every_height, scale, blade=(), quiet=(-1e9, 0), ring
         bows(c, way, scale)
         way[[s[0][1] < quiet[0] for s in c]] *= quiet[1]
         way = together(c, way, scale, fixed)
+        if change.flares:
+            was = np.array(way, float)
+            for i, s in enumerate(c):
+                j = (i + 1) % len(c)
+                for a, b in ((i, j), (j, i)):
+                    # the flared end of an arm grows with the arm
+                    if len(s) == 4 and np.hypot(*was[a]) < 8 * scale < 0.8 * np.hypot(*was[b]):
+                        way[a] = 0.9 * was[b]
+            new = np.hypot(*(way - was).T) > 0
+            for i in range(len(c)):
+                j, k = i - 1, (i + 1) % len(c)
+                if new[j] and new[k] and not new[i]:
+                    way[i] = (way[j] + way[k]) / 2  # the middle of the end goes along
         for x, y, *own in by_hand:
             for i, s in enumerate(c):
                 if np.hypot(*(s[0] - (x, y))) < 1.5 * scale:
