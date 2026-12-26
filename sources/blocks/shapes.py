@@ -225,11 +225,14 @@ def crack(g, ci, i, t, wide, reach, way=1, kind=0):
         long = np.hypot(*(s[1] - s[0]))
         d = min(d, 330)
         size = min(d, 190) * min(1, 1.25 * reach[w])
+        size *= 0.6 if w == 100 else 1  # thin strokes break straighter
         path = CRACKS[kind]
         mid = [p + n * d * reach[w] * a + u * way * size * b for a, b, _ in path]
         if reach[w] > 0.2:
             for m, least in zip(mid[1:], (0.5, 0.6, 0.9)):
-                if room(g[w][0], m) < min(wide[w] * least, 0.17 * d):
+                if room(g[w][0], m) < min(
+                    wide[w] * least, (0.12 if w == 100 else 0.17) * d
+                ):
                     return None
         half_ = [wide[w] / 2 * k for _, _, k in path]
         one = [m - u * h for m, h in zip(mid, half_)]

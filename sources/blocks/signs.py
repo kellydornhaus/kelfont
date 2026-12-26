@@ -152,7 +152,7 @@ class Signs:
         out["Eth"] = d.shift({100: 40, 400: 34, 900: 30}, 0, True)
         out["Dcroat"] = out["Eth"]
         for name, new, y, lo, hi in (
-            ("d", "dcroat", 612, 160, 26),
+            ("d", "dcroat", 594, 160, 74),
             ("h", "hbar", 612, 26, 170),
         ):
             l = g[name]
@@ -169,7 +169,7 @@ class Signs:
                                 BAR[w],
                             )
                         ],
-                        l[w][1] + (0 if name == "h" else 30),
+                        l[w][1] + (0 if name == "h" else 58),
                     )
                     for w in l
                     for k in ((0.95 if w == 100 else 0.85),)
@@ -347,7 +347,7 @@ class Signs:
             y0, y1 = 118, 588
             stem = post_(x, t, self.soft(w))
             if self.round:
-                out = smooth([(x + t * 0.4, y0, 0), (r * 0.55, y0, 0), (r, (y0 + y1) / 2 - 8, 90),
+                out = smooth([(x + t * 0.4, y0, -90, 0), (r * 0.55, y0, 0), (r, (y0 + y1) / 2 - 8, 90),
                               (r * 0.5, y1, 180), (x + t * 0.4, y1 - 12, 184, -90)])  # fmt: skip
                 h = [(x + t - 2, y0 + v + 2, 90, 90), (x + t - 4, y1 - v - 14, 90, 8), (r * 0.52, y1 - v, 0),
                      (r - t * 0.98, (y0 + y1) / 2 - 4, -90), (r * 0.54, y0 + v, 180)]  # fmt: skip
@@ -376,16 +376,16 @@ class Signs:
         def f(w):
             x0, _, x1, _ = o.box(w)
             t = UP[w] * 0.94
-            top = (x0 + (x1 - x0) * 0.24, 668)
+            mid = (x0 + x1) / 2
             pts = [
                 (x1 - t * 0.52, 250),
                 (x1 - t * 0.62 - 12, 430),
-                ((x0 + x1) / 2 + 30, 586),
-                top,
+                (mid + 40, 596),
+                (mid - 104, 764),
             ]
-            across = self.line(w, [(x0 + (x1 - x0) * 0.3, 520), (x1 - 14, 690)], BAR[w])
+            across = self.line(w, [(mid - 150, 606), (mid + 116, 722)], BAR[w] * 0.92)
             return o[w][0] + [
-                self.line(w, pts, [t, t * 0.96, t * 0.86, t * 0.78]),
+                self.line(w, pts, [t, t * 0.96, t * 0.84, t * 0.7]),
                 across,
             ], o[w][1]
 

@@ -141,8 +141,14 @@ class Blocks(unittest.TestCase):
                 if new.get((a, b), 0) != v and ".donor" not in a + b
             }
             names = set(first(family).getGlyphOrder())
-            more = {k: v for k, v in new.items() if set(k) <= names and k not in old}
-            self.assertEqual((wrong, more), ({}, {}))
+            more = {k: (0, v) for k, v in new.items() if set(k) <= names and k not in old}
+            mended = kerning.MENDED.get(family, {})
+            self.assertEqual({k: v[1] for k, v in (wrong | more).items()}, mended)
+
+    def test_touching_letters_parted(self):
+        kern = kerning.existing(font("Kelblop", "-Regular.ttf"))
+        old = kerning.existing(first("Kelblop"))
+        self.assertGreaterEqual(kern["X", "Y"] - old.get(("X", "Y"), 0), 20)
 
     def test_nothing_lost(self):
         for family in FAMILIES:

@@ -5,7 +5,7 @@ import unicodedata
 import numpy as np
 
 import weights as W
-from kit import Glyph, make, pick, tube
+from kit import Glyph, make, pick, smooth, tube
 
 # (code, name of the joining mark, code of the mark that stands alone)
 MARKS = [
@@ -41,7 +41,15 @@ def marks(g, round_):
     """{code: Glyph}, each standing on the baseline or hanging from it, centered."""
     soft = lambda w: 0 if round_ else SOFT[w]
     out = {c: g[n] for c, n, _ in MARKS if c in KEPT}
-    out[0x303] = g["asciitilde"].heavier(0.2).scale(0.86, 1.0)
+
+    def tilde(w):  # five straight cuts, like the other marks
+        t = {100: 62, 400: 92, 900: 100}[w]
+        r = {100: 150, 400: 176, 900: 186}[w]
+        h = {100: 62, 400: 74, 900: 78}[w]
+        p = [(-r, 0), (-r * 0.5, h), (r * 0.42, h * 0.12), (r, h * 1.1)]
+        return [tube(p, t, soft(w), False)], 0
+
+    out[0x303] = g["asciitilde"].heavier(0.2).scale(0.86, 1) if round_ else make(tilde)
     out[0x304] = g["macron"].scale(1.1, 1.0)
     out[0x307] = g["period"].heavier(0.2).scale(0.92)
     out[0x30A] = g["degree"].heavier(0.05).scale(0.82)
@@ -57,15 +65,12 @@ def marks(g, round_):
         r = {100: 138, 400: 158, 900: 166}[w]
         h = {100: 128, 400: 146, 900: 152}[w]
         if round_:
-            p = [
-                (-r, h),
-                (-r * 0.62, h * 0.32),
-                (0, t / 2),
-                (r * 0.62, h * 0.32),
-                (r, h),
-            ]
-        else:
-            p = [(-r, h), (-r * 0.5, t / 2 + 2), (r * 0.52, t / 2 - 2), (r, h - 4)]
+            e = t * 0.76
+            p = [(-r, h, -84), (0, 0, 0), (r, h - 3, 84, 176)]
+            p += [(r - e, h + 3, 176, -98), (0, t * 0.88, 180), (e - r, h + 5, 98, 184)]
+            p[0] = (-r, h, 184, -84)
+            return [smooth(p)], 0
+        p = [(-r, h), (-r * 0.5, t / 2 + 2), (r * 0.52, t / 2 - 2), (r, h - 4)]
         return [tube(p, t, soft(w), round_)], 0
 
     def ogonek(w):
@@ -137,6 +142,12 @@ def letters(glyphs, codes, marks, source, places):
             m = marks[mark].shift(
                 0, {100: y + (18 if mark == 0x327 else 0), 400: y, 900: y}
             )
+        if base in "iI" and mark in (0x302, 0x304, 0x308):  # no wider than its room
+            mine = mark != 0x304 and base == "i"  # the other Regular ones stay
+            for w in m:
+                lo, _, hi, _ = m.box(w)
+                k = 1 if w == 400 and not mine else min(1, (g[w][1] - 12) / (hi - lo))
+                m[w] = [[s * (k, 1) for s in c] for c in m[w][0]], m[w][1]
         m = m.shift(dx)
         out[name] = Glyph({w: (b[w][0] + m[w][0], g[w][1]) for w in g})
         if mark in (0x301, 0x30C):

@@ -2,6 +2,7 @@
 
 import hashlib
 import pickle
+from itertools import product
 from multiprocessing import Pool
 from pathlib import Path
 
@@ -147,7 +148,7 @@ class Special:
                 far = np.hypot(s[0] - aim[0], (s[1] - aim[1]) * 1.2)
                 return far - min(s[5], 300) / 500 - min(s[7], 260) / 900
 
-            for s in sorted(spots, key=score):
+            for s, slim in product(sorted(spots, key=score), (1, 0.7)):
                 ci, i = s[2:4]
                 if first and np.hypot(s[0] - first[0], s[1] - first[1]) < 0.5:
                     continue
@@ -156,7 +157,10 @@ class Special:
                         continue
                     i += more if i > first[3] else 0
                 wide = {w: v * (0.8 if k else 1) for w, v in CRACK.items()}
-                deep = dict.fromkeys(wide, 0.68 if k else 0.8)
+                deep = {100: 0.64, 400: 0.8, 900: 0.8}
+                if k:
+                    deep = dict.fromkeys(wide, 0.68)
+                wide[100] *= slim
                 if k:  # the lightest weight has room for one crack only
                     wide[100], deep[100] = 3, 0.03
                 new = None
@@ -210,7 +214,7 @@ SHINE.get(n), 0.9 if n in ("X", "Y", "x") else 0.35,
         def want(feet, wide):
             """Where they hang: long and short by turns, never in a row."""
             if feet == 1:
-                if wide > 13:
+                if wide > 13 and n not in "LZz":
                     size = (1.0, 0.42, 0.7) if r[0] > 0.5 else (0.6, 1.0, 0.36)
                     return [(0, k, v) for k, v in zip((0.04, 0.48, 0.95), size)]
                 if wide > 6.4:
@@ -254,7 +258,7 @@ SHINE.get(n), 0.9 if n in ("X", "Y", "x") else 0.35,
         x = {w: g.middle(w)[0] for w in g}
         r = dice(n, "bounce", way)[0]
         g = g.rotate(way * (3.2 + 2.5 * r), x, 300).shift(0, 48 * way + 6)
-        more = 9 if n in ("T", "V", "Y", "Z", "X", "c") else 0
+        more = 9 if n in ("T", "V", "Y", "Z", "X") else 20 if n == "c" else 0
         return roomy(g, {100: 7 + more, 400: 8 + more, 900: 10 + more})
 
     def faced(self, n):
@@ -435,7 +439,7 @@ SHINE = {"two": TOP, "seven": TOP, "S": TOP, "X": ARM, "Y": ARM, "x": ARM}
 HOLES = {*"ABDOPQRabdegopq", "zero", "four", "six", "eight", "nine", "ampersand"}
 STONES = {100: 24, 400: 40, 900: 43}
 ONCE = (
-    *"abdegopqsz",
+    *"abdegopqsxz",
     "question",
     "eight",
     "nine",

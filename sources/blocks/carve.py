@@ -15,7 +15,7 @@ from shapes import depth, room
 
 LINES = {
     "A": "10,0 38,90 60,92 88,0; 22,30+ 78,30+",
-    "B": "9,0 9,100; 9,93+ 80,94 81,56+; 9,50+ 82,51+; 80,50+ 91,37 86,8 9,5+",
+    "B": "9,0 9,100; 9,93+ 80,94 81,56+; 9,50+ 82,51+; 88,43+ 86,8 9,5+",
     "C": "95,80 60,92 10,75 10,25 60,6 95,24",
     "D": "8,0 8,100; 8,93+ 45,94 92,72 88,20 45,5 8,6+",
     "E": "8,0 8,100; 8,92+ 100,93; 8,50+ 90,50; 8,7+ 100,8",
@@ -48,7 +48,7 @@ LINES = {
     "c": "98,87 46,93 9,79 9,15 46,6 98,9",
     "d": "92,0 92,100; 92,68+ 35,63 10,20 60,5 92,8+",
     "e": "8,48+ 78,37 92,60 72,92 40,93 8,48 32,6 97,6",
-    "f": "98,94 55,92 42,70 42,0; 0,68 42,68+; 42,68+ 100,68",
+    "f": "98,94 55,92 42,70 42,0; 42,68+ 100,68",
     "g": "88,92 92,30 70,6 10,14; 88,92+ 30,92 8,60 20,36 90,38+",
     "h": "8,0 8,100; 8,66+ 62,68 90,50 90,0",
     "i": "50,0 50,72",
@@ -80,7 +80,7 @@ LINES = {
     "eight": "o25,93 80,93 84,54 20,54; 22,54+ 10,30 14,6 88,6 90,32 82,54+",
     "nine": "88,45+ 14,44 10,88 70,94 92,75 88,45 27,4",
 }  # fmt: skip
-WIDE = {100: 19, 400: 40, 900: 44}
+WIDE = {100: 16, 400: 40, 900: 44}
 END = {100: 30, 400: 62, 900: 70}  # solid stone past an open end
 NEED = {100: 36, 400: 58, 900: 66}  # stone on both sides of a corner
 GAP = {100: 34, 400: 56, 900: 66}  # from the middle of the line it meets
@@ -133,7 +133,7 @@ def centred(contours, spots, loop, w):
     """The same line, moved until it leaves as much stone as it can on both sides."""
     start = np.array(spots, float)
     p, n = start.copy(), len(start)
-    share = np.linspace(0, 1, 9)[:, None]
+    share = np.linspace(0, 1, 17)[:, None]
     want = UP[w] * 0.5
 
     def cost(i):
@@ -145,7 +145,7 @@ def centred(contours, spots, loop, w):
             thin = np.maximum(
                 WIDE[w] / 2 + 17 - rooms(contours, a + (b - a) * share), 0
             )
-            total += 30 * (thin**2).mean()
+            total += 30 * (thin**2).mean() + 20 * thin.max() ** 2
             total += max(0, 80 - np.hypot(*(b - a))) ** 2
             total += (
                 np.maximum(want - rooms(contours, a + (b - a) * share), 0) ** 2
