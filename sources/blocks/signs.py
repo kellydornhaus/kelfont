@@ -105,7 +105,7 @@ class Signs:
         e, a = self.g["E"], self.g["A"]
 
         def f(w):
-            x0, y0, x1, y1 = e.box(w)
+            x0, y0, _, y1 = e.box(w)
             t = UP[w]
             dx = {100: 330, 400: 330, 900: 335}[w] - x0
             stem = x0 + dx
@@ -210,7 +210,6 @@ class Signs:
         out["lslash"] = slash("l", 262, 430, 66)
 
         def through(name, reach):
-            l = g[name]
 
             def f(l, w):
                 x0, y0, x1, y1 = l.box(w)
@@ -375,7 +374,7 @@ class Signs:
         o = self.g["o"]
 
         def f(w):
-            x0, y0, x1, y1 = o.box(w)
+            x0, _, x1, _ = o.box(w)
             t = UP[w] * 0.94
             top = (x0 + (x1 - x0) * 0.24, 668)
             pts = [
@@ -549,7 +548,7 @@ def extent(c):
 
 def thickness(g, w):
     """The level stroke of a plus, measured near its left end."""
-    x0, y0, x1, y1 = g.box(w)
+    x0, y0, _, y1 = g.box(w)
     ys = [
         y
         for y in range(int(y0), int(y1))

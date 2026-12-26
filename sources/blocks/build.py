@@ -4,7 +4,10 @@ import sys
 from io import BytesIO
 from pathlib import Path
 
-import numpy as np
+import family
+import kerning
+import source
+from accents import BELOW, MARKS
 from fontTools.cu2qu import curves_to_quadratic
 from fontTools.designspaceLib import (
     AxisDescriptor,
@@ -20,11 +23,6 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont, newTable
 from fontTools.ttLib.removeOverlaps import removeOverlaps
 from fontTools.varLib import build as merge
-
-import family
-import kerning
-import source
-from accents import BELOW, MARKS
 from kit import WEIGHTS
 
 HERE = Path(__file__).parent
@@ -100,7 +98,7 @@ def quadratics(glyph):
 
 def truetype(curves, at):
     lo, hi, t = blend(None, at)
-    mid = lambda a, b: tuple(int(round(p * (1 - t) + q * t)) for p, q in zip(a, b))
+    mid = lambda a, b: tuple(round(float(p * (1 - t) + q * t)) for p, q in zip(a, b))
     pen = TTGlyphPen(None)
     for a, b in zip(curves[lo], curves[hi]):
         points = [([mid(p, q) for p, q in zip(s, u)]) for s, u in zip(a[1:], b[1:])]
@@ -294,7 +292,7 @@ def variable(fam, curves):
             default=400,
             maximum=900,
             map=[(w, at) for w, at in STYLES.values()],
-        )  # fmt: skip
+        )
     )
     for style, at in (("Regular", 400), ("Thin", 100), ("Black", 900)):
         doc.addSource(
@@ -304,7 +302,7 @@ def variable(fam, curves):
                 familyName=fam.name,
                 styleName=style,
                 location={"Weight": at},
-            )  # fmt: skip
+            )
         )
     for style, (_, at) in STYLES.items():
         doc.addInstance(
@@ -314,15 +312,15 @@ def variable(fam, curves):
                 styleName=LABELS.get(style, style),
                 postScriptFontName=f"{fam.name}-{style}",
                 location={"Weight": at},
-            )  # fmt: skip
+            )
         )
     font, *_ = merge(doc)
     values = [
-        dict(value=w, name=LABELS.get(s, s), flags=2 if w == 400 else 0)
+        {"value": w, "name": LABELS.get(s, s), "flags": 2 if w == 400 else 0}
         for s, (w, _) in STYLES.items()
     ]
     buildStatTable(
-        font, [dict(tag="wght", name="Weight", values=values)], macNames=False
+        font, [{"tag": "wght", "name": "Weight", "values": values}], macNames=False
     )
     font["name"].setName(f"{VERSION};KELL;{fam.name}-VF", 3, 3, 1, 0x409)
     font["name"].setName(fam.name, 25, 3, 1, 0x409)

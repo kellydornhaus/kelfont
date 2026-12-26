@@ -8,12 +8,11 @@ what it is at 400.
 from collections import defaultdict
 
 import numpy as np
-
 from kit import WEIGHTS, crossings
 
 ROWS = np.arange(-190, 760, 10) + 0.5
 FAR = 210  # white further in than this does not count
-LEAST = {100: 42, 400: 24, 900: 22}  # letters never stand closer
+LEAST = {100: 60, 400: 24, 900: 32}  # letters never stand closer
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
 
@@ -118,7 +117,7 @@ def measure(fam, kept, extra=()):
                 level = white(side[w][ref], side[w][ref], zone)(0)
                 k = solve(white(x, y, zone), want + level)
                 # stay near the change that the weight itself asks for
-                k = now + np.clip(k - now, -46 if w == 100 else -24, 34)
+                k = now + np.clip(k - now, -70 if w == 100 else -24, 34)
                 k = max(k, LEAST[w] - closest(x, y)) if closest(x, y) < 400 else k
                 row[w] = 0 if abs(k) < 5 else int(round(k / 2) * 2)
             if any(row.values()):

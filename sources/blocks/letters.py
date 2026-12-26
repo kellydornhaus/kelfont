@@ -5,6 +5,7 @@ import pickle
 from multiprocessing import Pool
 from pathlib import Path
 
+import numpy as np
 import source
 import tuning
 import weights as W
@@ -14,12 +15,49 @@ HERE = Path(__file__).parent
 KEPT = Path("/tmp/kelfont-blocks")
 
 
+SMALLER = {"bullet": 0.76, "ellipsis": 0.72}  # solid dots in the lightest weight
+
+
+# In the heaviest weight these only grow sideways, or their gaps would close.
+SIDEWAYS = {
+    *"aegsSGfijB",
+    "ampersand",
+    "at",
+    "eight",
+    "exclam",
+    "question",
+    "three",
+}
+FIXED = {"percent", "perthousand"}  # these are full already
+HALF = {"numbersign"}
+
+
+def shrink(contours, k):
+    """Every dot made smaller where it stands."""
+    out = []
+    for c in contours:
+        lo, hi = W.box([c])
+        middle = np.array([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2])
+        if hi[1] < 300:
+            middle[1] = lo[1]
+        out.append([(s - middle) * k + middle for s in c])
+    return out
+
+
 def one(job):
     family, name, w, contours, wide = job
     if not contours:
         return contours, wide
+    if w == 100 and name in SMALLER:
+        return shrink(contours, SMALLER[name]), wide
     strokes = tuning.STROKES[family].get(name)
+    if w == 900 and name in FIXED:
+        w = 400
     new = W.reweigh(contours, W.MASTERS[w], strokes)
+    if w == 900 and name in SIDEWAYS | HALF:
+        k = np.array([0.4 if name in HALF else 1, 0])
+        old = W.reweigh(contours, W.MASTERS[400], strokes)
+        new = [[a + (b - a) * k for a, b in zip(c, d)] for c, d in zip(old, new)]
     return W.fit(contours, new, wide, W.MASTERS[w])
 
 

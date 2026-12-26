@@ -3,7 +3,6 @@
 import unicodedata
 
 import numpy as np
-
 import weights as W
 from kit import Glyph, make, pick, tube
 

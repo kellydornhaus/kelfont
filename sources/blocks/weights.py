@@ -16,7 +16,7 @@ import numpy as np
 MASTERS = {
     100: {"full": 92, "flat": 82, "share": 0.12, "round": 0.62, "air": 15},
     400: {"full": 210, "share": 1.0, "round": 1.0, "air": 0},
-    900: {"full": 243, "share": 1.0, "round": 1.0, "air": -3},
+    900: {"full": 256, "share": 1.0, "round": 1.0, "air": -4},
 }
 NAMES = {
     100: "Thin",
@@ -353,9 +353,9 @@ def build(contours, put, m, more, fixed):
                 x = None
             if x is None and not run:
                 x = (p + q) / 2
-            if old is not None and run:
-                if max(np.hypot(*(old - a0)), np.hypot(*(old - b0))) > 90:
-                    old = None
+            far = old is not None and run
+            if far and max(np.hypot(*(old - a0)), np.hypot(*(old - b0))) > 90:
+                old = None
             hand = fixed.get((ci, i))
             if hand:
                 p, q = (np.array(z[:2]) for z in hand)
@@ -367,7 +367,7 @@ def build(contours, put, m, more, fixed):
             meets[i] = [p, q, old, x]
         before = {j: i for i, _, j in joins}
 
-        def heading(i, u):
+        def heading(i, u, meets=meets, before=before, c=c, ci=ci):
             """The way an edge runs between its two new corners."""
             x0, x1 = (meets[before[i]][3], meets[i][3])
             if x0 is None:

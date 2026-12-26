@@ -4,16 +4,15 @@ import unittest
 from functools import cache
 from pathlib import Path
 
+import kerning
 import numpy as np
 import pathops
+from build import ROOT, STYLES
 from fontTools.pens.basePen import decomposeQuadraticSegment
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 from PIL import Image, ImageDraw, ImageFilter
-
-import kerning
-from build import ROOT, STYLES
 
 HERE = Path(__file__).parent
 FAMILIES = ("Kelblok", "Kelblop")

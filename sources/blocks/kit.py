@@ -7,11 +7,10 @@ order of points, so the masters always fit together.
 import math
 
 import numpy as np
-
 import weights as W
 
 WEIGHTS = (100, 400, 900)
-UP = {100: 92, 400: 208, 900: 238}  # upright strokes
+UP = {100: 92, 400: 208, 900: 250}  # upright strokes
 LEVEL = {100: 80, 400: 150, 900: 172}  # level strokes
 BAR = {100: 62, 400: 88, 900: 98}  # crossbars that share room with a letter
 
@@ -230,9 +229,7 @@ def flow(points):
     n = len(p)
     ways = []
     for i in range(n):
-        if i == 0:
-            ways.append(None)
-        elif i == n - 1:
+        if i == 0 or i == n - 1:
             ways.append(None)
         else:
             a, b = np.hypot(*(p[i] - p[i - 1])), np.hypot(*(p[i + 1] - p[i]))
