@@ -117,6 +117,7 @@ class Royal(unittest.TestCase):
                         font.getGlyphSet(location={"wght": w}),
                         font.getGlyphOrder(),
                         size,
+                        25,  # smaller loops lie inside the stroke and cannot be seen
                     )
                     self.assertEqual([f for f in found if "corner" not in f[1]], [])
 

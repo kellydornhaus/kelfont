@@ -25,7 +25,7 @@ def turns(c):
     return out
 
 
-def faults(a, b, names, size):
+def faults(a, b, names, size, least=4):
     out = []
     for n in names:
         one, two = read(a, n), read(b, n)
@@ -34,7 +34,7 @@ def faults(a, b, names, size):
             was, now = Polygon(flat(c, 12)), Polygon(flat(d, 12))
             if not now.is_valid:
                 lost = abs(now.buffer(0).area - abs(area(d))) / size**2
-                if lost > 4:
+                if lost > least:
                     out.append((n, f"crosses itself, {lost:.0f}"))
             elif area(c) * area(d) < 0:
                 out.append((n, "turned round"))
@@ -53,7 +53,7 @@ def faults(a, b, names, size):
                     for a, b in ((p, r), (q, s))
                 ]
                 touch = q.boundary.crosses(s.boundary) or not p.boundary.crosses(r.boundary)
-                if not touch and over[0] - over[1] > 4 * size**2:
+                if not touch and over[0] - over[1] > least * size**2:
                     out.append((n, f"two contours meet: {ink} {hole}"))
     return out
 
