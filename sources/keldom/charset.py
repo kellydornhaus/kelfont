@@ -150,7 +150,41 @@ BASE_OF = {n: v[1] for n, v in COMPOSITES.items()} | {
 }
 
 
-def cmap():
+# ---- off until asked for ------------------------------------------------------
+
+JEWEL, CROWN, SWORD, PLAIN = "jewel", "crown", "sword", "plain"
+TAGS = {JEWEL: "ss01", CROWN: "ss02", SWORD: "ss03", PLAIN: "ss04"}
+TITLES = {
+    JEWEL: "Great jewels", CROWN: "Crowned capitals", SWORD: "Swords", PLAIN: "Plain letters",
+}  # fmt: skip
+SETS = {JEWEL: "OQDCGoqdcg", CROWN: UPPER, SWORD: "KQRkqr", PLAIN: UPPER + UPPER.lower() + "0123456789&"}  # fmt: skip
+# each set has a block of private codes: its start plus the code of the plain character
+BLOCKS = {JEWEL: 0xE100, CROWN: 0xE200, SWORD: 0xE300, PLAIN: 0xE400}
+PAIRS = 0xE500
+SUPERIOR = {n: n + "superior" for n in DIGITS}
+RAISED = [  # and by how much of the capital height
+    ("hyphen endash emdash guilsinglleft guilsinglright guillemotleft guillemotright", 0.14),
+    ("periodcentered bullet", 0.11),
+    ("parenleft parenright bracketleft bracketright braceleft braceright at", 0.036),
+]
+
+
+def glyph_of(ch):
+    return DIGITS[int(ch)] if ch.isdigit() else "ampersand" if ch == "&" else ch
+
+
+# name -> (plain glyph, set, private code)
+SPECIAL = {
+    f"{glyph_of(ch)}.{kind}": (glyph_of(ch), kind, BLOCKS[kind] + ord(ch))
+    for kind, chars in SETS.items()
+    for ch in chars
+}
+SPECIAL |= {f"{n}.{PLAIN}": (n, PLAIN, None) for c, (_, s) in DRAWN.items() for n in (c, s)}
+BASE_OF |= {n: v[0] for n, v in SPECIAL.items()} | {"zero.slash": "zero"}
+BASE_OF |= {f"{n}.case": n for names, _ in RAISED for n in names.split()}
+
+
+def cmap(pairs=()):
     out = {ord(c): c for c in UPPER + UPPER.lower()}
     out |= {ord(str(i)): n for i, n in enumerate(DIGITS)}
     out |= {ord(c): n for n, c in SYMBOLS.items()}
@@ -187,4 +221,8 @@ def cmap():
         0x2002: "enspace",
         0x2003: "emspace",
     }
+    out |= {code: n for n, (_, _, code) in SPECIAL.items() if code}
+    out |= {PAIRS + i: n for i, n in enumerate(pairs)}
+    out |= {0x2070: "zerosuperior", 0x2044: "fraction"}
+    out |= {0x2070 + i: SUPERIOR[DIGITS[i]] for i in range(4, 10)}
     return out

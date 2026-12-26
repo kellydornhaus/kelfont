@@ -11,16 +11,17 @@ from symbols import dart, move
 
 Ligature = namedtuple("Ligature", "tag parts draw code")
 LIGATURES = {}
+MORE = {}  # added later, so that the first ones keep their places in the font
 
 
-def ligature(tag, *names, code=None):
+def ligature(tag, *names, code=None, book=LIGATURES):
     """Register a drawing under names such as T_H or w.the; parts come from the name."""
 
     def keep(fn):
         for n in names:
             parts = n.split("_")
             low = parts[-1].islower()
-            LIGATURES[n] = Ligature(
+            book[n] = Ligature(
                 tag, parts, lambda cap, small, f=fn, m=low: f(cap, small, small if m else cap), code
             )
         return fn
@@ -312,6 +313,49 @@ def on_the_foot(ch):
 
 ligature("dlig", "L_a", "L_A")(on_the_foot("A"))
 ligature("dlig", "L_o", "L_O")(on_the_foot("O"))
+
+
+# ---- more pairs -------------------------------------------------------------
+
+
+@ligature("dlig", "L_L", "l_l", book=MORE)
+def LL(cap, small, P):
+    a, h2, d = stem(P, "L"), P.stem / 2, P.H * 0.6
+    s = Set().put("L", P, hi=a + h2 + P.serif * 1.05).put("L", P, d, lo=d + a - h2)
+    s.ink[0] = cut(
+        s.ink[0], poly((a + h2, -50), (3000, -50), (3000, P.H * 0.5), (a + h2, P.H * 0.5))
+    )
+    s.add(stroke(P, d + a, d + a, P.stem, y0=P.H * 0.4, tl=P.serif, tr=P.serif))
+    s.add(foot(P, a, d + a))
+    low = poly((a, -60), (d + a, -60), (d + a, P.cup), (a, P.cup))
+    s.ink = [cut(b, low) for b in s.ink]
+    return s.done(a + d / 2 + h2)
+
+
+@ligature("dlig", "T_E", "t_e", book=MORE)
+def TE(cap, small, P):
+    c, h2 = P.width["T"] / 2, P.stem / 2
+    d = c + P.H * 0.645 - stem(P, "E")
+    x = d + stem(P, "E")
+    s = Set().put("T", P, hi=c + h2).put("E", P, d, lo=x - h2)
+    s.add(stroke(P, x, x, P.stem, y1=P.H * 0.6, bl=P.serif))
+    s.add(stroke(P, c, c, P.stem, y1=P.H * 0.6, bl=P.serif, br=P.serif))
+    s.add(head(P, c + h2 - 2, x)).level(P, c, x + P.width["E"] * 0.3)
+    return s.done(c + P.H * 0.3)
+
+
+@ligature("dlig", "E_A", "e_a", book=MORE)
+def EA(cap, small, P):
+    """The foot of the E runs on into the foot of the A."""
+    W, H = P.width["E"], P.H
+    d = W - H * 0.085
+    s = Set().put("E", P).put("A", P, d)
+    s.ink[0] = cut(
+        s.ink[0], poly((W * 0.62, -20), (W + 60, -20), (W + 60, H * 0.36), (W * 0.62, H * 0.36))
+    )
+    x1 = d + P.serif + P.hair * 0.9
+    s.add(poly((W * 0.6, P.cup * 0.9), (x1, P.cup * 0.9), (x1, P.thin), (W * 0.6, P.thin)))
+    return s.done(W - H * 0.02)
 
 
 # ---- catchwords -------------------------------------------------------------

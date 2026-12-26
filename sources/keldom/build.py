@@ -19,7 +19,7 @@ from build_shape import bounds, moved
 from charset import BASE_OF, cmap
 from features import feature_code
 from geom import GRID
-from ligatures import LIGATURES
+from ligatures import LIGATURES, MORE
 from spacing import SPACES, TABULAR, Spacer, kerning, sides
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -40,10 +40,10 @@ class Face:
     """Placed outlines, widths, kerning and anchors of one style."""
 
     def __init__(self, style, data):
-        raw, carets = data
+        raw, carets, _ = data
         self.style = style
         self.sp = Spacer(style, raw)
-        lig = {n: v.parts for n, v in LIGATURES.items()}
+        lig = {n: v.parts for n, v in (LIGATURES | MORE).items()}
         self.side = sides(self.sp, raw, lig)
         self.kern = kerning(self.sp, self.side, lig)
         self.raw = raw
@@ -98,7 +98,7 @@ def assemble(face, ttf):
     G = GRID
     fb = FontBuilder(1000 * GRID, isTTF=ttf)
     fb.setupGlyphOrder(face.order)
-    fb.setupCharacterMap(cmap())
+    fb.setupCharacterMap(cmap(MORE))
     made, metrics = {}, {}
     for n in face.order:
         cs = face.glyphs.get(n, [])

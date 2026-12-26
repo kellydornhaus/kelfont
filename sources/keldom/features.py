@@ -2,12 +2,38 @@
 
 from collections import defaultdict
 
-from charset import BASE_OF, COMPOSITES, DIGITS, DRAWN, UPPER
+from charset import (
+    BASE_OF,
+    COMPOSITES,
+    CROWN,
+    DIGITS,
+    DRAWN,
+    PLAIN,
+    SPECIAL,
+    SUPERIOR,
+    SWORD,
+    TAGS,
+    TITLES,
+    UPPER,
+)
 from geom import GRID
-from ligatures import LIGATURES
+from ligatures import LIGATURES, MORE
 from marks import BELOW, COMBINING
+from spacing import LEAST
 
 LOWER = UPPER.lower()
+PAIRED = LIGATURES | MORE
+
+
+# a sword is not drawn before these, which reach below the line themselves
+BELOW_LINE = set(
+    "comma semicolon quotesinglbase quotedblbase parenleft parenright bracketleft bracketright "
+    "braceleft braceright slash backslash bar brokenbar underscore Q q Q.jewel q.jewel Q.crown "
+    "Q.plain q.plain parenright.case bracketright.case braceright.case".split()
+)
+
+
+ACCENTED = {n for n in BASE_OF if n not in SPECIAL and not n.endswith((".case", ".slash"))}
 
 
 def members(face):
@@ -24,7 +50,6 @@ def members(face):
 def exceptions(face, group):
     """Accents that would run into a neighbor under their base letter's kerning."""
     sp, out = face.sp, []
-    least = 44  # accents keep a little more air than serifs do
     p = sp.p
 
     def boxgap(a, b, ba, bb, k):
@@ -32,6 +57,8 @@ def exceptions(face, group):
         # profiles are relative to each glyph's own ink box; bring back to its base's box
         da = p[a][5] - p[ba][5]
         db = p[bb][4] - p[b][4]
+        # accents keep a little more air than serifs do
+        least = 44 if {a, b} & ACCENTED else LEAST[sp.style]
         gap = face.side[ba][1] + face.side[bb][0] + k
         return sp.clear(a, b, least) - (gap - da - db)
 
@@ -40,6 +67,8 @@ def exceptions(face, group):
             for y in group.get(b, [b]):
                 if x == a and y == b:
                     continue
+                if BELOW_LINE & {x, y} and (x.endswith(SWORD) or y.endswith(SWORD)):
+                    continue  # these never meet
                 need = boxgap(x, y, a, b, k)
                 if need > 1:
                     out.append((x, y, k + round(need)))
@@ -50,7 +79,11 @@ def feature_code(face):
     group = members(face)
     L = ["languagesystem DFLT dflt;", "languagesystem latn dflt;"]
     L += [f"languagesystem latn {t};" for t in ("TRK", "AZE", "CRT", "KAZ", "TAT", "ROM", "MOL")]
-    caps = [n for n in face.glyphs if (n in UPPER or n in DRAWN or BASE_OF.get(n, "").isupper())]
+    caps = [
+        n
+        for n in face.glyphs
+        if n not in SPECIAL and (n in UPPER or n in DRAWN or BASE_OF.get(n, "").isupper())
+    ]
     tops = [n for n in COMBINING if n not in BELOW]
     allm = list(COMBINING)
 
@@ -59,7 +92,8 @@ def feature_code(face):
 
     small = cls(f"{n}comb" for n in allm)
     big = cls(f"{n}comb.cap" for n in allm)
-    L.append(f"@CAPS = {cls(caps)};\n@MARKS = {small};\n@MARKSCAP = {big};")
+    high = [n for n in SPECIAL if n[0].isupper() and not n.endswith(CROWN)]
+    L.append(f"@CAPS = {cls(caps + high)};\n@MARKS = {small};\n@MARKSCAP = {big};")
     L.append("""feature ccmp {
   lookup capmarks { sub [@CAPS @MARKSCAP] @MARKS' by @MARKSCAP; } capmarks;
 } ccmp;""")
@@ -74,13 +108,12 @@ def feature_code(face):
     )
     L.append(f"feature locl {{\n  script latn;\n{turk}{rom}}} locl;")
     L.append(ligature_code(face))
+    # small figures and fractions come first, so that they never meet the wide figures
+    L += small_code()
     subs = "".join(f"  sub {n} by {n}.tnum;\n" for n in DIGITS)
     L.append(f"feature tnum {{\n{subs}}} tnum;")
     back = "".join(f"  sub {n}.tnum by {n};\n" for n in DIGITS)
     L.append(f"feature pnum {{\n{back}}} pnum;")
-    L.append(
-        "feature sups { sub [one two three] by [onesuperior twosuperior threesuperior]; } sups;"
-    )
     L.append(
         "feature ordn { sub [A a O o] by [ordfeminine ordfeminine ordmasculine ordmasculine]; } ordn;"
     )
@@ -90,9 +123,57 @@ def feature_code(face):
   sub [asciicircum bracketleft hyphen bracketright bullet asterisk]
     by [crown dividerleft dividermiddle dividerright leaf star];
 } ornm;""")
+    L += extra_code(face)
     L.append(kern_code(face, group))
     L.append(mark_code(face, group, tops))
     return "\n".join(L)
+
+
+def small_code():
+    wide = " ".join(DIGITS)
+    up, low = (" ".join(f"{n}.{t}" for n in DIGITS) for t in ("sups", "dnom"))
+    return [
+        f"@FIGURE = [{wide}];\n@UP = [{up}];\n@DOWN = [{low}];",
+        "feature sups { sub @FIGURE by @UP; } sups;",
+        """feature frac {
+  lookup line { sub @FIGURE [slash fraction]' @FIGURE by fraction; } line;
+  lookup above { rsub @FIGURE' [fraction @UP] by @UP; } above;
+  lookup below { sub [fraction @DOWN] @FIGURE' by @DOWN; } below;
+} frac;""",
+        f"feature numr {{ sub @FIGURE by @UP; }} numr;\nfeature dnom {{ sub @FIGURE by @DOWN; }} dnom;",
+    ]
+
+
+def extra_code(face):
+    """Slashed zero, raised punctuation and the sets of special letters."""
+    out = ["feature zero { sub zero by zero.slash; sub zero.tnum by zero.slash.tnum; } zero;"]
+    case = [n for n in face.glyphs if n.endswith(".case")]
+    rows = "".join(f"  sub {n[:-5]} by {n};\n" for n in case)
+    out.append(f"feature case {{\n{rows}}} case;")
+    for kind, tag in TAGS.items():
+        plain = {n: v[0] for n, v in SPECIAL.items() if v[1] == kind}
+        turned = {b: n for n, b in plain.items()}
+        rows = []
+        if kind == SWORD:
+            rows.append(f"    ignore sub [{' '.join(turned)}]' [{' '.join(sorted(BELOW_LINE))}];")
+            rows += [f"    sub {b}' by {n};" for b, n in turned.items()]
+        else:
+            rows += [f"    sub {b} by {n};" for b, n in turned.items()]
+        if kind == PLAIN:
+            rows += [f"    sub {n}.tnum by {n}.{PLAIN}.tnum;" for n in DIGITS]
+        body = f"  lookup {kind}s {{\n" + "\n".join(rows) + f"\n  }} {kind}s;\n"
+        # an accented letter turns into its special letter and a mark
+        if kind != CROWN:
+            rows = [
+                f"    sub {n} by {turned[b]} {m}comb{'.cap' if b.isupper() else ''};"
+                for n, (_, b, m) in COMPOSITES.items()
+                if b in turned and m != "caronalt"
+            ]
+            body += f"  lookup {kind}marks {{\n" + "\n".join(rows) + f"\n  }} {kind}marks;\n"
+        name = f'  featureNames {{ name "{TITLES[kind]}"; }};\n'
+        out.append(f"feature {tag} {{\n{name}{body}}} {tag};")
+    assert SUPERIOR
+    return out
 
 
 NAMES_T = [n for n, v in COMPOSITES.items() if v[0] in "Ţţ"]
@@ -120,7 +201,7 @@ def kern_code(face, group):
     pairs = face.kern
     firsts = sorted({a for a, _ in pairs})
     seconds = sorted({b for _, b in pairs})
-    out = ["feature kern {", "  lookup pairs {"]
+    out = ["feature kern {", "  lookup pairs {", "  lookupflag IgnoreMarks;"]
     for x, y, k in exceptions(face, group):
         out.append(f"  pos {x} {y} {k * GRID};")
 
@@ -152,6 +233,7 @@ def mark_code(face, group, tops):
     out.append("feature mark {")
     for n, a in face.anchors.items():
         same = [m for m in group[n] if m == n or m in ("dotlessi", "longs", "kgreenlandic")]
+        same += [m for m in group[n] if m in SPECIAL and not m.endswith(CROWN)]
         rows = " ".join(
             f"<anchor {round(x * GRID)} {round(y * GRID)}> mark @{k}" for k, (x, y) in a.items()
         )
@@ -164,9 +246,9 @@ def mark_code(face, group, tops):
             y = round(bounds(face.glyphs[f"{n}comb{t}"])[3]) + 34
             out.append(f"  pos mark {n}comb{t} <anchor 0 {y * GRID}> mark @top;")
     out.append("} mkmk;")
-    bases = [n for n in face.glyphs if not n.endswith(("comb", ".cap")) and n not in LIGATURES]
+    bases = [n for n in face.glyphs if not n.endswith(("comb", ".cap")) and n not in PAIRED]
     marks = [n for n in face.glyphs if n.endswith(("comb", "comb.cap"))]
-    ligs = list(LIGATURES)
+    ligs = list(PAIRED)
     out.append("table GDEF {")
     out.append(f"  GlyphClassDef [{' '.join(bases)}], [{' '.join(ligs)}], [{' '.join(marks)}], ;")
     for n, xs in face.carets.items():
@@ -178,7 +260,7 @@ def mark_code(face, group, tops):
 
 def ligature_code(face):
     """Titles first, then the pairs that are always on. A combining mark blocks both."""
-    word = [n for n in face.glyphs if n.isalpha() and n not in LIGATURES] + [
+    word = [n for n in face.glyphs if n.isalpha() and n not in PAIRED] + [
         *DIGITS,
         *(f"{n}comb" for n in COMBINING),
         *(f"{n}comb.cap" for n in COMBINING),
@@ -187,7 +269,7 @@ def ligature_code(face):
     letters = f"[{' '.join(dict.fromkeys(word))}]"
     out = [f"@LETTER = {letters};"]
     by = {t: [] for t in ("word", "dlig", "liga")}
-    for n, v in LIGATURES.items():
+    for n, v in PAIRED.items():
         by[v.tag].append((v.parts, n))
     out.append("feature dlig {")
     for parts, n in sorted(by["word"], key=lambda r: -len(r[0])):

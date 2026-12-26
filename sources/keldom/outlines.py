@@ -5,26 +5,41 @@ import os
 import pickle
 from concurrent.futures import ProcessPoolExecutor
 
-from build_shape import bounds, finish, moved, ring_paths
-from charset import BELOW_SIDE, COMPOSITES, DIGITS, DRAWN, ORNAMENTS, SYMBOLS, UPPER
+import build_shape
+from build_shape import bounds, moved, ring_paths
+from charset import BELOW_SIDE, COMPOSITES, DIGITS, DRAWN, ORNAMENTS, PLAIN, SPECIAL, SYMBOLS, UPPER
 from extras import EXTRA, ornaments
 from figures import FIG, FIGURES, TEXT_FIG
 from geom import cut, flatten, poly, union
 from letters import CAP, LETTERS, SMALL, TEXT_CAP, TEXT_SMALL
-from ligatures import LIGATURES
+from ligatures import LIGATURES, MORE
 from marks import BELOW, SPACING, accents
-from symbols import comma_, symbols
+from special import raised, slashed, small_figures, special
+from symbols import comma_, rod, symbols
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STYLES = {"Display": (CAP, SMALL, FIG), "Text": (TEXT_CAP, TEXT_SMALL, TEXT_FIG)}
-SOURCES = "geom build_shape letters figures symbols extras marks ligatures charset outlines"
+SOURCES = "geom build_shape letters figures symbols extras marks ligatures charset special outlines"
 ACCENT = {"cap": 1.0, "small": 0.8}
 
 
 def job(arg):
     style, kind = arg
     cap, small, fig = STYLES[style]
-    out, carets = {}, {}
+    out, carets, inlay = {}, {}, set()
+
+    def finish(body, marks):
+        """Final contours; those that the inlay added are remembered."""
+        cs = build_shape.finish(body, marks)
+        if marks:
+            whole = [bounds([c]) for c in build_shape.finish(body, marks, plain=True)]
+            inlay.update(
+                key(c)
+                for c in cs
+                if all(max(abs(p - q) for p, q in zip(bounds([c]), b)) > 1.5 for b in whole)
+            )
+        return cs
+
     if kind == "letters":
         for c in UPPER:
             out[c] = finish(*LETTERS[c](cap))
@@ -52,12 +67,37 @@ def job(arg):
         r = 40 if style == "Display" else 44
         out["caronalt"] = finish(comma_(0, 0, r), [])
         out["caronalt.cap"] = finish(comma_(0, 0, r * 1.25), [])
+    elif kind == "special":
+        for size, P in (("cap", cap), ("small", small)):
+            for name, letters in special(P, size == "cap").items():
+                for c, v in letters.items():
+                    out[f"{c if size == 'cap' else c.lower()}.{name}"] = finish(*v)
+            for c in UPPER:
+                body, marks = LETTERS[c](P)
+                out[f"{c if size == 'cap' else c.lower()}.{PLAIN}"] = build_shape.finish(
+                    body, marks, plain=True
+                )
+        for c, (_, s) in DRAWN.items():
+            for n, P in ((c, cap), (s, small)):
+                body, marks = EXTRA[c](P)
+                out[f"{n}.{PLAIN}"] = build_shape.finish(body, marks, plain=True)
+        for n in [*DIGITS, "ampersand"]:
+            out[f"{n}.{PLAIN}"] = build_shape.finish(*FIGURES[n](fig), plain=True)
+        out["zero.slash"] = finish(*slashed(fig))
+        out |= {n: finish(*v) for n, v in small_figures(cap.H).items()}
+        out |= {n: finish(*v) for n, v in raised(symbols(cap), cap).items()}
+        out["fraction"] = finish(rod(0, -10, 270, cap.H + 10, cap.thin * 0.92), [])
     else:
         for n in kind:
-            shape, marks, caret = LIGATURES[n].draw(cap, small)
+            shape, marks, caret = (LIGATURES | MORE)[n].draw(cap, small)
             out[n] = finish(shape, marks)
             carets[n] = caret
-    return out, carets
+    return out, carets, inlay
+
+
+def key(c):
+    """A contour by its first point and its size."""
+    return (*c[0], *bounds([c]))
 
 
 def digest():
@@ -68,7 +108,7 @@ def digest():
 
 
 def load():
-    """style -> (name -> contours, ligature carets); composites and spacing accents included."""
+    """style -> (name -> contours, ligature carets, contours of the inlay)."""
     path = os.path.join(HERE, "build", "outlines.pickle")
     key = digest()
     if os.path.exists(path):
@@ -79,14 +119,24 @@ def load():
     names = list(LIGATURES)
     kinds = ["letters", "extra", "figures", "symbols", "marks"]
     kinds += [names[i::4] for i in range(4) if names[i::4]]
-    jobs = [(s, k) for s in STYLES for k in kinds]
-    data = {s: ({}, {}) for s in STYLES}
+    added = ["special", list(MORE)]
+    jobs = [(s, k) for s in STYLES for k in [*kinds, *added]]
+    data = {s: ({}, {}, set()) for s in STYLES}
+    later = {s: {} for s in STYLES}
     with ProcessPoolExecutor(6) as pool:
-        for (s, _), (o, c) in zip(jobs, pool.map(job, jobs)):
-            data[s][0].update(o)
+        for (s, k), (o, c, i) in zip(jobs, pool.map(job, jobs)):
+            (later[s] if k in added else data[s][0]).update(o)
             data[s][1].update(c)
+            data[s][2].update(i)
     for s in STYLES:
-        compose(data[s][0])
+        g = data[s][0]
+        compose(g)
+        # new glyphs follow the old ones, in the order of the character set
+        first = [n for n in SPECIAL if n in later[s]]
+        g |= {n: later[s][n] for n in [*first, *(n for n in later[s] if n not in SPECIAL)]}
+        for n in DIGITS:
+            g[f"{n}.{PLAIN}.tnum"] = g[f"{n}.{PLAIN}"]
+        g["zero.slash.tnum"] = g["zero.slash"]
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "wb") as f:
         pickle.dump((key, data), f)
@@ -114,6 +164,7 @@ def anchors(name, cs):
 
 
 def compose(g):
+    finish = build_shape.finish
     for name, (_, base, mark) in COMPOSITES.items():
         cap = base.isupper()
         a = anchors(base, g[base])

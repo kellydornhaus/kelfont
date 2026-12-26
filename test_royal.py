@@ -6,13 +6,27 @@ from pathlib import Path
 from fontTools.ttLib import TTFont
 
 WEIGHTS = {
-    "Keldom": {"Light": 300, "": 400, "Medium": 500, "SemiBold": 600, "Bold": 700, "Black": 900},
+    "Keldom": {
+        "Light": 300,
+        "": 400,
+        "Medium": 500,
+        "SemiBold": 600,
+        "Bold": 700,
+        "Black": 900,
+    },
     "Keldal": {"Regular": 400, "Medium": 500, "": 600, "Bold": 700, "Black": 900},
 }
-FEATURES = "c2sc case dlig dnom frac kern liga locl mark numr ordn ornm pnum sups tnum zero"
+FEATURES = (
+    "c2sc case dlig dnom frac kern liga locl mark numr ordn ornm pnum sups tnum zero"
+)
 SETS = {
     "Keldom": {0xE100: "OQDCGoqdcg", 0xE200: "AMZ", 0xE300: "KQRkqr", 0xE400: "Az09&"},
-    "Keldal": {0xE100: "OQDCoqdc", 0xE200: "AHMNUWahmnuw", 0xE300: "KQRkqr", 0xE400: "Az09&"},
+    "Keldal": {
+        0xE100: "OQDCoqdc",
+        0xE200: "AHMNUWahmnuw",
+        0xE300: "KQRkqr",
+        0xE400: "Az09&",
+    },
 }
 
 
@@ -21,20 +35,29 @@ def path(family, style, weight="", ext="ttf"):
 
 
 def features(font):
-    return {r.FeatureTag for t in ("GSUB", "GPOS") for r in font[t].table.FeatureList.FeatureRecord}
+    return {
+        r.FeatureTag
+        for t in ("GSUB", "GPOS")
+        for r in font[t].table.FeatureList.FeatureRecord
+    }
 
 
 class Royal(unittest.TestCase):
     def each(self):
-        for family, weights in WEIGHTS.items():
-            for style in ("Display", "Text"):
-                for name, w in weights.items():
-                    with self.subTest(family=family, style=style, weight=w):
-                        yield family, style, name, w
+        return [
+            (family, style, name, w)
+            for family, weights in WEIGHTS.items()
+            for style in ("Display", "Text")
+            for name, w in weights.items()
+        ]
 
     def test_every_file(self):
         for family, style, name, w in self.each():
-            for ext, start in (("otf", b"OTTO"), ("ttf", b"\0\1\0\0"), ("woff2", b"wOF2")):
+            for ext, start in (
+                ("otf", b"OTTO"),
+                ("ttf", b"\0\1\0\0"),
+                ("woff2", b"wOF2"),
+            ):
                 self.assertEqual(path(family, style, name, ext).read_bytes()[:4], start)
             self.assertEqual(TTFont(path(family, style, name))["OS/2"].usWeightClass, w)
 
@@ -55,11 +78,18 @@ class Royal(unittest.TestCase):
     def test_variable(self):
         for family, weights in WEIGHTS.items():
             for style in ("Display", "Text"):
-                font = TTFont(Path("ofl") / family.lower() / f"{family}-{style}[wght].ttf")
+                font = TTFont(
+                    Path("ofl") / family.lower() / f"{family}-{style}[wght].ttf"
+                )
                 axis = font["fvar"].axes[0]
                 have = sorted(weights.values())
-                self.assertEqual((axis.minValue, axis.defaultValue, axis.maxValue), (have[0], weights[""], have[-1]))
-                self.assertEqual([i.coordinates["wght"] for i in font["fvar"].instances], have)
+                self.assertEqual(
+                    (axis.minValue, axis.defaultValue, axis.maxValue),
+                    (have[0], weights[""], have[-1]),
+                )
+                self.assertEqual(
+                    [i.coordinates["wght"] for i in font["fvar"].instances], have
+                )
 
 
 if __name__ == "__main__":

@@ -151,6 +151,14 @@ def sides(sp, glyphs, ligatures):
     for n in glyphs:
         if n in COMPOSITES or n in FIXED or n.endswith(".cap") or n.endswith("comb"):
             continue
+        if n in BASE_OF:
+            continue
+        if n.endswith((".sups", ".dnom")):
+            out[n] = (18, 18)
+            continue
+        if n == "fraction":
+            out[n] = (-72, -72)
+            continue
         if n in LOWER or n in {v[1] for v in DRAWN.values()}:
             out[n] = solve(n, "small")
         elif n in UPPER or n in DRAWN or n in DIGITS or n == "ampersand":
