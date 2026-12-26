@@ -2149,7 +2149,7 @@ def substitutions(metrics, more=()):
         + " ".join(gname(c) for c in string.ascii_letters + LATIN if c.isalpha())
         + "];\n"
     )
-    for feature, seqs in (("dlig", CATCH + OPTIONAL + [*more]), ("liga", STANDARD)):
+    for feature, seqs in (("dlig", CATCH + [s for s in OPTIONAL if s != "HE"] + [*more]), ("liga", STANDARD)):
         fea += "feature " + feature + " {\n"
         for s in sorted(seqs, key=len, reverse=True):
             if s in CATCH:

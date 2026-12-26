@@ -126,23 +126,30 @@ class Edges:
         return float(r[i]), (c, s, t0 + (t1 - t0) * float(np.clip(u[i], 0, 1)))
 
 
-def gain(edges, at, n, change, scale, t=None):
+def gain(edges, at, n, change, scale, t=None, straight=False):
     """How far an edge with outer normal n moves out; at: some points on it, t: its stroke."""
     e = scale  # step off the edge, past the error of its straight pieces
     u = 1000 * scale
     inner = [edges.hit(p - n * e, -n) for p in at]
     outer = [edges.hit(p + n * e, n, True) for p in at]
     t = t or float(np.median([h[0] + e if h else 60 * scale for h in inner]))
-    g = (
-        min(t, 0.185 * u) * change.up / 2 * abs(n[0])
-        + min(t, 0.095 * u) * change.level / 2 * n[1] ** 2
-    )
+    x, level = abs(n[0]), n[1] ** 2
+    if straight and x > 0.4:
+        # a slanted stroke gains as much as an upright one, and a thin one, as in N, more
+        # than its share, or these letters fall behind in the heavy weights
+        x = float(np.interp(x, [0.4, 0.7], [0.4, 1]))
+        level = min(level, 1 - x)
+        if change.up > 0:
+            t = max(t, t + 0.45 * (0.115 * u - t))
+    g = min(t, 0.185 * u) * change.up / 2 * x + min(t, 0.095 * u) * change.level / 2 * level
     m = at[len(at) // 2] - n * min(18 * scale, 0.4 * t)
     across = [edges.hit(m, d) for d in (right(n), -right(n))]
     if all(across) and across[0][0] + across[1][0] < 0.6 * t:
         g = 0  # the end of a stroke, not its side
     if g > 0:
-        w = min((h[0] + e for h in outer if h), default=u)
+        rooms = sorted(h[0] + e for h in outer if h) or [u]
+        # the opening of a V or an N is judged by its middle, not by its narrow corner
+        w = rooms[len(rooms) // 2] if straight and 0.4 < abs(n[0]) else rooms[0]
         g = min(g, w * float(np.interp(w, [0.03 * u, 0.14 * u], [0.04, 0.28])))
     return g
 
@@ -215,12 +222,14 @@ def serif(c, way, i, side, free, edges, change, scale):
         ends = side * min(side_way * side, 0.24 * gap)
     way[j if ahead else i] = np.array([ends, lift])
     way[i if ahead else j] = np.array([ends, 0.0])
+    return i, j
 
 
-def moves(contours, change, every_height, scale, blade=(), quiet=-1e9):
+def moves(contours, change, every_height, scale, blade=(), quiet=(-1e9, 0), ring=None):
     """The way each corner point goes: one array of (point, 2) for each contour."""
     edges, out, every = Edges(contours), [], []
     beside = blade and Edges(blade)
+    round_edges = Edges(ring) if ring else edges  # a barred ring is judged without its bar
     for c in contours:
         ends, top = [], max(p[1] for s in c for p in s)
         heights = [h for h in every_height if h > top - 40 * scale] or every_height
@@ -229,7 +238,8 @@ def moves(contours, change, every_height, scale, blade=(), quiet=-1e9):
             size = np.hypot(*(s[-1] - s[0]))
             if straight:
                 n = right(start(s))
-                g = gain(edges, points(s, (0.12, 0.3, 0.5, 0.7, 0.88)), n, change, scale)
+                at = points(s, (0.12, 0.3, 0.5, 0.7, 0.88))
+                g = gain(edges, at, n, change, scale, straight=size > 90 * scale)
                 g = 0 if held(points(s, [0.5])[0], n, heights, scale) else g
                 if blade and (h := beside.hit(points(s, [0.5])[0], n)) and h[0] < 60 * scale:
                     g = 0  # the cut that a sword lies in
@@ -238,7 +248,7 @@ def moves(contours, change, every_height, scale, blade=(), quiet=-1e9):
             row = []
             for t, d in ((0.04, start(s)), (0.96, end(s))):
                 p, n = points(s, [t])[0], right(along(s, t))
-                g = gain(edges, [p], n, change, scale)
+                g = gain(round_edges, [p], n, change, scale)
                 m = right(d)
                 q = s[0] if t < 0.5 else s[-1]
                 row += [m, 0 if held(q, m, heights, scale) else g * near(q, m, heights, scale)]
@@ -247,6 +257,7 @@ def moves(contours, change, every_height, scale, blade=(), quiet=-1e9):
     level_up(contours, every, scale)
     heights = every_height
     for c, ends in zip(contours, every):
+        follow(c, ends, scale)
         way = []
         for i in range(len(c)):
             (*_, n1, g1, _), (n2, g2, *_) = ends[i - 1], ends[i]
@@ -278,14 +289,16 @@ def moves(contours, change, every_height, scale, blade=(), quiet=-1e9):
         for i in range(len(c)):
             boss(c, way, i, ends, scale)
         slabs(c, way, scale)
+        fixed = set()
         for i, s in enumerate(c):
             blunt(c, way, i, ends, heights, scale)
             if flag := tip(s, heights, scale):
                 side, free = flag
-                serif(c, way, i, side, free, edges, change, scale)
+                fixed |= {*serif(c, way, i, side, free, edges, change, scale)}
         way = np.array(way)
-        way[[s[0][1] < quiet for s in c]] = 0
-        out.append(shut(c, together(c, way, scale)))
+        bows(c, way, scale)
+        way[[s[0][1] < quiet[0] for s in c]] *= quiet[1]
+        out.append(shut(c, together(c, way, scale, fixed)))
     return edges, out
 
 
@@ -304,6 +317,18 @@ def level_up(contours, every, scale):
         for size, ends, k in row:
             n = ends[k][0]
             ends[k] = (n, g, n, g, size)
+
+
+def follow(c, ends, scale):
+    """A short straight piece at the end of a long one, nearly on its line, goes with it."""
+    n = len(c)
+    for i, s in enumerate(c):
+        if len(s) == 4 or not ends[i][-1] < 40 * scale:
+            continue
+        for k in (i - 1, (i + 1) % n):
+            if len(c[k]) == 2 and ends[k][-1] > 90 * scale and ends[k][0] @ ends[i][0] > 0.95:
+                g = ends[k][1]
+                ends[i] = (ends[i][0], g, ends[i][0], g, ends[i][-1])
 
 
 def peak(c, i, heights, scale):
@@ -358,6 +383,26 @@ def slabs(c, way, scale):
         run = []
 
 
+def bows(c, way, scale):
+    """A short bow between two corners, such as the start of a tail, keeps its height."""
+    n = len(c)
+    corner = [abs(float(end(c[i - 1]) @ start(c[i]))) < np.cos(0.4) for i in range(n)]
+    for i in range(n):
+        h, j = (i - 1) % n, (i + 1) % n
+        if corner[i] or not (corner[h] and corner[j]) or len(c[h]) == 2 or len(c[i]) == 2:
+            continue
+        a, m, b = c[h][0], c[i][0], c[j][0]
+        if np.hypot(*(b - a)) > 230 * scale:
+            continue
+
+        def height(a, m, b):
+            return float((m - a) @ right(unit(b - a)))
+
+        d = right(unit(b + way[j] - a - way[h]))
+        new = height(a + way[h], m + way[i], b + way[j])
+        way[i] = way[i] + d * (height(a, m, b) - new)
+
+
 def blunt(c, way, i, ends, heights, scale):
     """The short flat top of a beak keeps its width and goes with the face of the beak."""
     s, j, h = c[i], (i + 1) % len(c), (i - 1) % len(c)
@@ -369,7 +414,7 @@ def blunt(c, way, i, ends, heights, scale):
         way[i][0] = way[j][0] = (way[i] if before else way[j])[0]
 
 
-def together(c, way, scale):
+def together(c, way, scale, fixed=()):
     """The ends of a tiny piece move as one, so that it cannot turn into a nick."""
     n, tiny = len(c), [np.hypot(*(s[-1] - s[0])) < 6 * scale for s in c]
     if not any(tiny) or all(tiny):
@@ -380,7 +425,8 @@ def together(c, way, scale):
         run.append(k % n)
         if not tiny[k % n]:
             if len(run) > 1:
-                way[run] = way[run].mean(0)
+                own = [q for q in run if q in fixed] or run
+                way[run] = way[own].mean(0)
             run = []
     return way
 
@@ -455,18 +501,19 @@ def set_in(c, edges, way, scale):
     return [(s - mid) @ turn + mid + shift * d for s in c]
 
 
-def reweigh(contours, inlay, change, heights, scale=1.0, quiet=-1e9):
+def reweigh(contours, inlay, change, heights, scale=1.0, quiet=(-1e9, 0), ring=None):
     """New contours, piece for piece like the old.
 
     inlay: "" for the letter itself, "in" for a contour inside a stroke, "own" for an
     ornament in an opening, "top" for a crown and "blade" for a sword.
-    quiet: a hook below this height, such as a cedilla, stays as it is.
+    quiet: (y, share) a hook or tail below y changes only by this share.
+    ring: the same letter without its bar.
     """
     solid = [c for c, i in zip(contours, inlay) if not i]
     if not solid:
         return contours
     blade = [c for c, i in zip(contours, inlay) if i == "blade"]
-    edges, way = moves(solid, change, heights, scale, blade, quiet)
+    edges, way = moves(solid, change, heights, scale, blade, quiet, ring)
     grown = []
     for c, w in zip(solid, way):
         p = [s[0] + v for s, v in zip(c, w)]

@@ -9,7 +9,7 @@ from charset import CROWN, JEWEL, RAISED, SETS, SUPERIOR, SWORD
 from geom import Path, as_skia, clip, cut, line_spine, poly, union, wrap
 from letters import LETTERS, gem, spear, stroke
 from ligatures import grow
-from symbols import dot, figure, move, rod
+from symbols import dot, figure, move
 
 
 def flat(marks):
@@ -188,9 +188,21 @@ def slashed(P):
     body, marks = LETTERS["O"](P)
     W, h = P.width["O"], P.H
     ring = max(as_skia(union(body)).contours, key=lambda c: abs(c.area))
+    # the bar ends in the middle of the ring, so that the outside stays a plain oval
+    x0, y0, x1, y1 = ring.bounds
+    k = 0.92
     full = pathops.Path()
     full.addPath(ring)
-    bar = rod(W * 0.2, h * 0.17, W * 0.8, h * 0.83, P.thin * 0.95, 1, 0)
+    full = full.transform(k, 0, 0, k, (x0 + x1) / 2 * (1 - k), (y0 + y1) / 2 * (1 - k))
+    along = np.array([W * 0.6, h * 0.66])
+    side = np.array([-along[1], along[0]]) / np.hypot(*along) * P.thin * 0.475
+    mid = np.array([W / 2, h / 2])
+    bar = pathops.Path()
+    corners = [mid - along - side, mid + along - side, mid + along + side, mid - along + side]
+    bar.moveTo(*corners[0])
+    for q in corners[1:]:
+        bar.lineTo(*q)
+    bar.close()
     return union(body, clip(bar, full)), marks
 
 

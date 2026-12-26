@@ -228,9 +228,13 @@ def tailed(c):
 
 
 def slashed():
+    # the bar ends in the middle of the ring, so that the outside stays a plain oval
     outer = max(t.number("0").contours, key=lambda c: abs(c.area))
     rim = t.po.Path()
     rim.addPath(outer)
+    x0, y0, x1, y1 = rim.bounds
+    k = 1 - 36 / (x1 - x0)
+    rim = rim.transform(k, 0, 0, k, (x0 + x1) / 2 * (1 - k), (y0 + y1) / 2 * (1 - k))
     bar = t.rod(130, 60, 450, 700, 66 if t.TEXT else 54)
     return t.union(t.number("0"), t.po.op(bar, rim, t.po.PathOp.INTERSECTION))
 
@@ -275,7 +279,7 @@ def more_pairs(seq):
     u = first.bounds[2]
     k = 1 if not small else t.SMALL / t.CAP
     pair = seq.upper()
-    if pair in ("HE", "ME"):
+    if pair == "ME":
         # the last stem of the first letter carries the second
         edge = f + w - 22 * k
         shared = u - 2 * f - w
@@ -339,7 +343,7 @@ def more_pairs(seq):
     raise ValueError(seq)
 
 
-MORE = ["TE", "te", "th", "NE", "ne", "ND", "nd", "ME", "me", "EA", "ea", "LO", "Lo", "he", "ll", "la", "oo", "st", "ct"]  # fmt: skip
+MORE = ["TE", "te", "th", "NE", "ne", "ND", "nd", "ME", "me", "EA", "ea", "LO", "Lo", "ll", "la", "oo", "st", "ct"]  # fmt: skip
 
 
 def dotted():

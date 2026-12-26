@@ -145,12 +145,15 @@ def within(small, large):
 
 
 # signs with much ink in little room change less than the letters, as signs do
-CALM = dict.fromkeys(["ampersand", "sterling", "Euro", "dollar", "section"], 0.62)
-CALM |= dict.fromkeys(["at", "zero.slash", "zero.slash.tnum"], 0.55)
+CALM = dict.fromkeys(["ampersand", "sterling", "Euro", "dollar", "section"], 0.55)
+CALM |= {"at": 0.35}
+CALM |= dict.fromkeys(["O_O", "o_o", "joinOO", "joinoo"], 0.75)
+CALM |= dict.fromkeys(["M.arch", "m.arch", "W.arch", "w.arch"], 0.85)
 CALM |= dict.fromkeys(["braceleft", "braceright"], 0.4)
 CALM |= dict.fromkeys(["one", "one.tnum", "seven", "four", "four.tnum", "seven.tnum"], 0.85)
 CALM |= dict.fromkeys(["Oslash", "oslash", "Hbar", "hbar", "yen", "cent"], 0.8)
 
+COMMA = re.compile(r"(comma|semicolon|quote(left|right|dblleft|dblright|singlbase|dblbase))(\.|$)")
 WORDS = {"joinTHE", "joinOF", "joinAND", "joinOF_THE", "joinFROM"}
 ROUND = {"at", "copyright", "registered", "currency", "degree"}
 
@@ -221,7 +224,7 @@ def inlay(name, contours, scale):
 
 def drawn(job):
     """One glyph in one weight: contours and advance."""
-    family, name, contours, advance, change = job
+    family, name, contours, advance, change, ring = job
     if not contours:
         return [], advance * change.wide
     if name in ORNAMENTS:
@@ -230,6 +233,9 @@ def drawn(job):
     calm = CALM.get(name.replace(".plain", "").replace(".case", ""), 1)
     if name.endswith(".word") or name in WORDS:
         calm = 0.7
+        tall = [p for p in map(flat, contours) if np.ptp(p[:, 1]) > 200 * family.scale]
+        dy = float(np.median([p[:, 1].min() for p in tall]))
+        heights = (float(np.median([p[:, 1].max() for p in tall])) - dy,)
     change = replace(change, up=change.up * calm, level=change.level * calm)
     if raised(name):
         dy = family.heights[0] - family.small
@@ -243,6 +249,9 @@ def drawn(job):
     if name == "asterisk":
         cs = [swollen(c, change, family.scale, 0.3) for c in contours]
         return [[s + (side, 0) for s in c] for c in cs], advance * change.wide + 2 * side
+    if COMMA.match(name):
+        cs = [swollen(c, change, family.scale, 0.75) for c in contours]
+        return [[s + (side, 0) for s in c] for c in cs], advance * change.wide + 2 * side
     if name in ROUND:
         heights = ()
     kinds = inlay(name, cs, family.scale)
@@ -255,9 +264,20 @@ def drawn(job):
         wavy = {}
     dots = [not k and dot(c, family.scale) for c, k in zip(cs, kinds)]
     rest = [i for i, d in enumerate(dots) if not d and i not in wavy]
-    quiet = -2 * family.scale if re.search("cedilla|ogonek", name) else -1e9
+    if re.search("cedilla|ogonek", name):
+        quiet = (-2 * family.scale, 0)
+    elif family.name == "Keldom" and re.match(r"[Qq]\b", name) and not name.endswith(".sword"):
+        quiet = (-30 * family.scale, 0.4)
+    else:
+        quiet = (-1e9, 0)
     done = reweigh(
-        [cs[i] for i in rest], [kinds[i] for i in rest], change, heights, family.scale, quiet
+        [cs[i] for i in rest],
+        [kinds[i] for i in rest],
+        change,
+        heights,
+        family.scale,
+        quiet,
+        ring and [c for c, k in zip(ring, inlay(name, ring, family.scale)) if not k],
     )
     done = dict(zip(rest, done)) | wavy
     cs = [done[i] if i in done else swollen(c, change, family.scale) for i, c in enumerate(cs)]
@@ -552,7 +572,8 @@ def style_files(family, style, out, pool):
     lo, hi = family.ends
     masters = {family.present: Master(family, source)}
     for w, change in ((lo, family.light), (hi, family.heavy)):
-        jobs = [(family, n, c, a, change) for n, (c, a) in source.items()]
+        bare = lambda n: source[n.replace(".slash", "")][0] if ".slash" in n else None
+        jobs = [(family, n, c, a, change, bare(n)) for n, (c, a) in source.items()]
         new = dict(zip(names, pool.map(drawn, jobs, chunksize=24)))
         masters[w] = Master(family, new, change)
 
