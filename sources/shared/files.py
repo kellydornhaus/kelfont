@@ -218,6 +218,11 @@ BY_HAND = {
     ("Keldal", "s", False): [(145, 443, -14, -9), (437, 165, -17, -9), (38, 409, 16, 9), (327, 114, 14, 9)],
     ("Keldal", "S", False): [(163, 625, -16, -8), (572, 223, -21, -8), (40, 567, 19, 8), (437, 156, 17, 8)],
     ("Keldal", "Eng", False): [(529, -9, 8, None), (491, -9, 8, None)],
+    ("Keldom", "Dcroat", True): [(512, y, 104, None) for y in (642, 758)],
+    ("Keldom", "Eth", True): [(512, y, 104, None) for y in (642, 758)],
+    ("Keldom", "Hbar", True): [(x, y, None, d) for x in (72, 1668) for y, d in ((1165, 8), (1057, -11), (949, -30))] + [(174, 1138, None, 14), (1566, 1138, None, 14)] + [(x, y, None, d) for x in (58,) for y, d in ((1140, 6), (1057, -8), (974, -22))] + [(160, 1116, None, 8)],
+    ("Keldom", "hbar", True): [(80, 864, None, 6), (90, 770, None, -8), (162, 842, None, 10), (62, 841, None, 6), (72, 770, None, -8), (145, 821, None, 8)],
+    ("Keldom", "quotesingle", True): [(80, 1295, -22, None), (248, 1295, 22, None)],
     ("Keldom", "R.sword", True): [(655, 560, 35, None), (696, 567, 35, -27), (736, 560, 35, -27)],
     ("Keldom", "b", True): [(870, 558, 60, 8)],
     ("Keldom", "K", True): [(486, 623, 46, 110), (559, 1340, 46, None), (488, 597, 46, 110), (488, 990, 46, 0), (558, 1360, 46, None), (558, 1400, 46, 0)],
@@ -333,6 +338,23 @@ def drops(cs, waves, change, family):
         away = np.sign(mid[0] - middle) * (hi[0] - lo[0]) * (k - 1) / 2
         out[i] = [(s - mid) * k + (mid[0] * change.wide + away, lo[1]) for s in cs[i]]
     return out
+
+
+def facing(contours, done, wide):
+    """The left of a sign follows its right."""
+    old = np.vstack([np.vstack(c) for c in contours])
+    new = np.vstack([np.vstack(c) for c in done])
+    middle = (old[:, 0].min() + old[:, 0].max()) / 2
+    turn = np.array([-1, 1])
+
+    def partner(p, q):
+        k = np.hypot(*(old - (p * turn + (2 * middle, 0))).T).argmin()
+        return new[k] * turn + (2 * middle * wide, 0) if p[0] < middle - 1 else q
+
+    return [
+        [np.array([partner(p, q) for p, q in zip(s, t)]) for s, t in zip(c, d)]
+        for c, d in zip(contours, done)
+    ]
 
 
 def apart(name, contours, family, change):
@@ -559,6 +581,17 @@ def drawn(job):
     if name.endswith(".word") and change.up > 0:
         cs = spread(cs, 120 * change.up * family.scale / 2)
     cs = apart(name, cs, family, change)
+    if family.name == "Keldom" and name in ("dagger", "daggerdbl"):
+        cs = facing(contours, cs, change.wide)
+    if family.name == "Keldal" and name in ("Aring", "aring") and change.up > 0:
+        # the ring keeps its hole and stays clear of the letter
+        top = max(flat(c)[:, 1].min() for c in contours) - 60
+        up = np.array([0, 14 * change.up])
+        for k, c in enumerate(contours):
+            if flat(c)[:, 1].min() > top:
+                mid = (flat(cs[k]).min(0) + flat(cs[k]).max(0)) / 2
+                grow = 1.15 if area(c) < 0 else 1
+                cs[k] = [(q - mid) * grow + mid + up for q in cs[k]]
     if family.name == "Keldal" and name == "k.tail" and change.up < 0:
         # the slit leaves a full strip on its right
         low = [flat(c)[:, 1].min() < -20 and area(c) < 0 for c in contours]
