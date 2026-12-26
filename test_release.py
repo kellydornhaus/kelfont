@@ -1,4 +1,5 @@
 import unittest
+from fontTools.ttLib import TTFont
 from pathlib import Path
 
 
@@ -47,7 +48,7 @@ class Release(unittest.TestCase):
         for family in ["Kelblok", "Kelblop"]:
             folder = Path("ofl") / family.lower()
             metadata = (folder / "METADATA.pb").read_text()
-            self.assertIn('designer: "Kelly Dornhaus"', metadata)
+            self.assertIn('designer: "Rida Bargoute, Kelly Dornhaus"', metadata)
             names = {f"{family}[wght].{ext}" for ext in ("ttf", "woff2")}
             for style in styles:
                 self.assertIn(f"{family}-{style}.ttf", metadata)
@@ -58,3 +59,28 @@ class Release(unittest.TestCase):
                 for p in folder.glob("*." + ext)
             }
             self.assertEqual(files, names)
+
+            self.assertIn('license: "CC0"', metadata)
+            self.assertFalse((folder / "OFL.txt").exists())
+            self.assertIn("CC0 1.0 Universal", (folder / "LICENSE.txt").read_text())
+            for path in [
+                *(folder / name for name in names),
+                Path("docs") / f"{family}-Regular.ttf",
+                Path("sources/blocks/first") / f"{family}-Regular.ttf",
+            ]:
+                with self.subTest(path=path), TTFont(path) as font:
+                    for key, value in {
+                        8: "Kelly Dornhaus Games LLC",
+                        9: "Rida Bargoute, Kelly Dornhaus",
+                        13: "CC0 1.0 Universal public domain dedication",
+                        14: "https://creativecommons.org/publicdomain/zero/1.0/",
+                    }.items():
+                        self.assertEqual(
+                            {
+                                n.toUnicode()
+                                for n in font["name"].names
+                                if n.nameID == key
+                            },
+                            {value},
+                        )
+                    self.assertIn("CC0", font["name"].getDebugName(0))
