@@ -147,11 +147,15 @@ def polygon(points, soft=0, hole=False):
         u, v = W.unit(b - a), W.unit(c - b)
         bend = math.atan2(cross(u, v), u @ v)
         r = 0
-        if soft and bend > 0.3:
-            r = min(
-                soft * math.tan(min(bend, 1.9) / 2) + 2,
-                0.42 * np.hypot(*(b - a)),
-                0.42 * np.hypot(*(c - b)),
+        if soft:  # every corner gets a piece, so all weights have the same points
+            r = (
+                2
+                if bend <= 0.3
+                else min(
+                    soft * math.tan(min(bend, 1.9) / 2) + 2,
+                    0.42 * np.hypot(*(b - a)),
+                    0.42 * np.hypot(*(c - b)),
+                )
             )
         ends.append((b - u * r, b, b + v * r, r))
     for i in range(n):
