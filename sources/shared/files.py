@@ -200,14 +200,24 @@ BY_HAND = {
     ("Keldal", "joinLo", True): [(288, y, 9, None) for y in (341, 363)] + [(388, y, 24, None) for y in (341, 363)],
     ("Keldom", "L_o", True): [(576, 644, 12, None), (767, 644, 44, None)],
     ("Keldal", "K.tail", True): [(584, 6, 32, None)],
-    ("Keldal", "k.tail", False): [(302, 331, 2, 4), (431, 4, -3, None)],
+    ("Keldal", "k.tail", False): [(431, 4, -3, None)],
     ("Keldal", "joinoo", True): [(442, 81, None, -5), (442, 471, None, 5)],
+    ("Keldom", "Oslash", True): [(482, 324, 24, 82), (1150, 1076, -24, -82), (485, 337, 18, 80), (1175, 1063, -18, -80)],
+    ("Keldom", "oslash", True): [(899, 976, -16, 8), (911, 994, -15, 10), (980, 927, 24, 1), (988, 938, 16, -10), (900, 983, -20, 0), (1009, 917, 32, 1), (367, 243, 15, 66), (871, 777, -15, -66), (385, 272, 15, 73), (885, 748, -15, -73)],
+    ("Keldal", "Oslash", True): [(210, 173, 5, 41), (442, 587, -5, -41), (213, 180, 4, 38), (439, 580, -4, -38)],
+    ("Keldal", "oslash", True): [(347, 537, -5, 3), (164, 115, 1, 25), (351, 437, -1, -25), (167, 121, 1, 25), (348, 431, -1, -25)],
+    ("Keldom", "three", True): [(841, 777, 62, 16)],
+    ("Keldom", "U_R", True): [(1266, 155, None, -38), (1234, 120, None, -30)],
+    ("Keldom", "u_r", True): [(946, 99, None, -25), (922, 71, None, -20)],
+    ("Keldom", "Euro", True): [(x, y, -40, None) for x, ys in ((90, (883, 727, 673, 517, 929, 751, 649, 471)), (100, (805, 595, 840, 560))) for y in ys],
+    ("Keldom", "S_T", True): [(1216, 367, 12, None), (1204, 367, 12, None)] + [(x, y, -46, None) for x, y in ((1301, 0), (1301, 60), (1293, 0), (1293, 40))],
+    ("Keldom", "s_t", True): [(926, 267, 8, None)],
     ("Keldom", "R.sword", True): [(655, 560, 35, None), (696, 567, 35, -27), (736, 560, 35, -27)],
     ("Keldom", "b", True): [(870, 558, 60, 8)],
     ("Keldom", "K", True): [(486, 623, 46, 110), (559, 1340, 46, None), (488, 597, 46, 110), (488, 990, 46, 0), (558, 1360, 46, None), (558, 1400, 46, 0)],
     ("Keldom", "m_e", True): [(1211, 739, None, -75), (1211, 730, None, -75)],
-    ("Keldom", "ampersand", True): [(100, 113, -48, -20), (268, 15, -30, -9), (1251, 333, 6, 60)],
-    ("Keldom", "sterling", True): [(1055, 1016, -5, None), (1037, 1013, -5, None), (125, 128, -16, None), (413, 558, -47, None), (698, 558, 45, None), (698, 540, 45, None), (696, 692, 46, None), (414, 540, -44, None)],
+    ("Keldom", "ampersand", True): [(1274, 316, 2, 57), (100, 113, -48, -20), (268, 15, -30, -9), (1251, 333, 6, 60)],
+    ("Keldom", "sterling", True): [(705, 1128, 45, None), (697, 1142, 44, None), (1055, 1016, -5, None), (1037, 1013, -5, None), (125, 128, -16, None), (413, 558, -47, None), (698, 558, 45, None), (698, 540, 45, None), (696, 692, 46, None), (414, 540, -44, None)],
     ("Keldom", "braceleft", True): [(132, y, -5, 0) for y in (697, 685, 615, 603)] + [(80, 650, -5, 0)],
     ("Keldom", "braceright", True): [(546, y, 5, 0) for y in (697, 685, 615, 603)] + [(598, 650, 5, 0)],
     ("Keldom", "a", True): [(270, 205, 54, None), (295, 189, 53, None)],
@@ -215,7 +225,7 @@ BY_HAND = {
     ("Keldal", "two", False): [(373, 123, None, -4), (128, 123, -9, -4)],
     ("Keldal", "R", True): [(592, 0, -24, 0), (431, 346, 8, 0), (668, 0, 8, 0), (668, 14, 8, 4)],
     ("Keldal", "four", True): [(111, 248, 6, None)],
-    ("Keldal", "ampersand", True): [(545, 234, 8, 12), (567, 304, -6, 5), (572, 338, -9, 0), (521, 260, 11, 11), (443, 145, -15, -13.5)],
+    ("Keldal", "ampersand", True): [(592, 180, 14, 13), (545, 234, -8, 29), (567, 304, -6, 5), (572, 338, -9, 0), (521, 260, 11, 11), (443, 145, -15, -13.5)],
     ("Keldal", "sterling", True): [(267, 406, 19, 3), (273, 367, 18, None), (140, 305, -17.5, None), (159, 181, -14, 0)],
     ("Keldal", "sterling", False): [(273, 367, -13.5, None), (140, 305, 13, None)],
     ("Keldal", "F", True): [(360, 678, 0, -11.5), (388, 678, 0, -11.5), (411, 679, 0, -12.5)],
@@ -316,6 +326,14 @@ def swollen(c, change, scale, share=0.55):
     return [(s - mid) * k + (mid[0] * change.wide, foot) for s in c]
 
 
+def inside(p, outline):
+    a, b = outline, np.roll(outline, -1, 0)
+    k = (a[:, 1] > p[1]) != (b[:, 1] > p[1])
+    a, b = a[k], b[k]
+    x = a[:, 0] + (p[1] - a[:, 1]) / (b[:, 1] - a[:, 1]) * (b[:, 0] - a[:, 0])
+    return (x > p[0]).sum() % 2 == 1
+
+
 def inlay(name, contours, scale):
     """What each contour is: "" for the letter, "in" for a stone or window, "own" for an ornament."""
     if raised(name) or name in SMALL_PRINT or name.endswith((".plain", ".plain.tnum", ".dnom")):
@@ -324,7 +342,8 @@ def inlay(name, contours, scale):
     for c in contours:
         a, w = area(c), width(c)
         thin = w < 70 * scale if a < 0 else w < 56 * scale and a < 9000 * scale**2
-        out.append("in" if thin else "")
+        opening = a < 0 and max(map(len, c)) == 2 and sum(len(s) == 2 for s in c) == 3
+        out.append("in" if thin and not opening else "")
     # the ring of a cut stone is wider than a plain window
     for k, c in enumerate(contours):
         if (
@@ -353,8 +372,35 @@ def inlay(name, contours, scale):
         middle = kind in ("rose", "jewel") and hi[0] - lo[0] < 300 * scale
         if beam or top or middle:
             for j, p in enumerate(flats):
-                if j == k or within(p, flats[k]):
+                if j == k or within(p, flats[k]) and (not beam or inside(p.mean(0), flats[k])):
                     out[j] = "blade" if beam else "top" if top else "own"
+    return out
+
+
+def mirrored(old, new, kinds):
+    """The stones on the right of a ring follow their partners on the left."""
+    body = max(new, key=lambda k: area(old[k]))
+    top = max(range(len(old[body])), key=lambda k: old[body][k][0][1])
+    a, b = old[body][top][0][0], new[body][top][0][0]
+    stones = [k for k in new if kinds[k] == "in"]
+    boxes = {k: np.concatenate([flat(old[k]).min(0), flat(old[k]).max(0)]) for k in stones}
+    out = dict(new)
+    for k in stones:
+        x0, y0, x1, y1 = boxes[k]
+        if x0 < a:
+            continue
+        flip = np.array([2 * a - x1, y0, 2 * a - x0, y1])
+        near = min(stones, key=lambda j: np.abs(boxes[j] - flip).max())
+        if np.abs(boxes[near] - flip).max() > 12:
+            continue
+        # the change of the partner as one affine step, seen in the mirror
+        p, q = np.vstack(old[near]), np.vstack(new[near])
+        step = np.linalg.lstsq(np.c_[p, np.ones(len(p))], q, rcond=None)[0]
+        side = np.array([-1, 1])
+        out[k] = [
+            (np.c_[s * side + (2 * a, 0), np.ones(len(s))] @ step) * side + (2 * b, 0)
+            for s in old[k]
+        ]
     return out
 
 
@@ -449,6 +495,13 @@ def drawn(job):
         by_hand(family.name, name, change.up > 0),
     )
     done = dict(zip(rest, done)) | wavy
+    if family.name == "Keldom" and re.match(r"[Qq]\.sword", name):
+        done = mirrored(cs, done, kinds)  # the sword cuts the ring beside the stones
+    if change.stones < 1 and name in ("S_T", "s_t"):
+        # the T is as wide as any other T
+        full = reweigh(cs, kinds, replace(change, stones=1), heights, family.scale)
+        far = 0.55 * flat(cs[0])[:, 0].max()
+        done |= {i: full[i] for i in rest if kinds[i] and flat(cs[i])[:, 0].min() > far}
     share = 0.35 if name.startswith("question") else 0.55
     cs = [
         done[i] if i in done else swollen(c, change, family.scale, share) for i, c in enumerate(cs)
