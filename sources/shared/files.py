@@ -163,28 +163,53 @@ CALM |= dict.fromkeys(["L_a", "L_A"], 0.7)
 CALM |= dict.fromkeys(["S_T", "s_t", "M_E", "m_e", "F_F", "f_f", "L_o", "L_O"], 0.8)
 CALM |= dict.fromkeys(["O_O", "o_o", "joinOO", "joinoo"], 0.75)
 CALM |= dict.fromkeys(["M.arch", "m.arch", "W.arch", "w.arch"], 0.85)
-CALM |= dict.fromkeys(["braceleft", "braceright"], 0.4)
+CALM |= dict.fromkeys(["braceleft", "braceright"], 0.25)
+CALM |= dict.fromkeys(["four.sups", "four.dnom", "uni2074"], 0.75)
 CALM |= dict.fromkeys(["one", "one.tnum", "seven", "four", "four.tnum", "seven.tnum"], 0.85)
 CALM |= dict.fromkeys(["Oslash", "oslash", "Hbar", "hbar", "yen", "cent"], 0.8)
 
 # corners placed by eye, where no rule finds them: (x, y, dx, dy), None as the rule has it;
 # the last part of the name is True for the heaviest drawing and False for the lightest
+GAPS = {  # serifs side by side keep a little more room in the heavy weights
+    "M": [(x, y, d, None) for x, d in ((326, -5), (342, 5), (588, -5), (604, 5)) for y in (0, 10)],
+    "m": [(x, y, d, None) for x, d in ((241, -4), (256, 4), (444, -4), (458, 4)) for y in (0, 10)],
+    "W": [(x, y, d, None) for x, d in ((326, -5), (355.5, 1), (574.5, -1), (604, 5)) for y in (750, 760)],
+    "w": [(x, y, d, None) for x, d in ((241, -4), (256, 4), (444, -4), (458, 4)) for y in (542, 552)],
+}  # fmt: skip
 BY_HAND = {
     ("Keldom", "five", False): [(362, 739, -12, 4), (232, 616, -6, 0)],
     ("Keldom", "Q.sword", True): [(1178, 398, -58, 90)],
     ("Keldom", "H_E", False): [(1114, 1400, 26, 0), (1129, 1399, 26, 0), (1142, 1398, 20, 0), (1114, 0, 26, 0), (1129, 0, 26, 0), (1141, 2, 20, 0)],
     ("Keldom", "g", True): [(1137, 405, 30, 0), (1137, 459, 30, None), (814, 459, -24, None), (814, 405, -24, 0)],
-    ("Keldom", "F_F", True): [(940, 539, -60, None), (988, 539, -48, None), (988, 833, -48, None), (940, 833, -60, None)],
-    ("Keldom", "M_E", True): [(1612, 1064, -70, -60), (1614, 990, -30, -60)],
+    ("Keldom", "F_F", True): [(940, 539, -60, None), (988, 539, -48, None), (988, 833, -48, None), (940, 833, -60, None), (942, 539, -60, None), (974, 539, -50, None), (974, 833, -50, None), (942, 833, -60, None)],
+    ("Keldom", "M_E", True): [(1612, 1064, -42, -120), (1614, 990, -38, -150), (1585, 1120, -48, -130), (1592, 990, -53, -95)],
     ("Keldom", "question", True): [(381, 378, None, 10), (607, 378, None, 10)],
     ("Keldal", "g", True): [(525, 249, 15, 0), (525, 259, 15, None), (318, 259, -10, None), (318, 196, -10, -4), (331, 196, -7, -4), (318, 178, -10, -4), (331, 178, -7, -4)],
     ("Keldal", "joinME", True): [(522, 744, -16, -4), (522, 16, -9, 4)],
+    ("Keldom", "Z", True): [(1240, 1248, 45, None), (1240, 1284, 50, None), (1240, 1400, 48, 0), (4, 0, -48, 0), (4, 152, -45, None), (4, 116, -50, None)],
+    ("Keldom", "z", True): [(924, 888, 32, None), (924, 920, 40, None), (924, 1020, 36, 0), (4, 0, -36, 0), (4, 132, -32, None), (4, 100, -40, None)],
+    ("Keldom", "seven", True): [(1088, 1248, 60, None), (1088, 1284, 55, None), (1088, 1400, 57, 0)],
+    ("Keldom", "J", True): [(359, 92, -34, None), (360, 128, -30, None)],
+    ("Keldom", "k", True): [(410, 473, 38, 90), (410, 730, 38, 0), (469, 966, 38, None), (469, 1020, 38, 0), (386, 446, 38, 95), (386, 730, 38, 0), (442, 984, 38, None), (442, 1020, 38, 0)],
+    ("Keldom", "K", True): [(486, 623, 46, 110), (559, 1340, 46, None), (488, 597, 46, 110), (488, 990, 46, 0), (558, 1360, 46, None), (558, 1400, 46, 0)],
+    ("Keldom", "m_e", True): [(1211, 739, None, -75), (1211, 730, None, -75)],
+    ("Keldom", "ampersand", True): [(1251, 333, 6, 60)],
+    ("Keldom", "sterling", True): [(698, 540, 45, None), (696, 692, 46, None), (414, 540, -44, None)],
+    ("Keldom", "braceleft", True): [(132, y, -5, 0) for y in (697, 685, 615, 603)] + [(80, 650, -5, 0)],
+    ("Keldom", "braceright", True): [(546, y, 5, 0) for y in (697, 685, 615, 603)] + [(598, 650, 5, 0)],
     ("Keldom", "a", True): [(295, 189, 53, None)],
     ("Keldal", "k.tail", True): [(187, 166, None, -8), (234, 199, -3, -6), (236, 202, -3, -6)],
     ("Keldal", "two", False): [(373, 123, None, -4), (128, 123, -9, -4)],
     ("Keldal", "R", True): [(592, 0, -24, 0), (431, 346, 8, 0), (668, 0, 8, 0), (668, 14, 8, 4)],
     ("Keldal", "four", True): [(111, 248, 6, None)],
-    ("Keldal", "ampersand", True): [(545, 234, 3, 15)],
+    ("Keldal", "ampersand", True): [(545, 234, 10, 12), (521, 260, 11, 11), (443, 145, -15, -13.5)],
+    ("Keldal", "sterling", True): [(267, 406, 19, 3), (273, 367, 18, None), (140, 305, -17.5, None), (159, 181, -14, 0)],
+    ("Keldal", "sterling", False): [(273, 367, -13.5, None), (140, 305, 13, None)],
+    ("Keldal", "at", True): [(599, 209, 12, 0)],
+    ("Keldal", "M.arch", True): GAPS["M"],
+    ("Keldal", "m.arch", True): GAPS["m"],
+    ("Keldal", "W.arch", True): GAPS["W"],
+    ("Keldal", "w.arch", True): GAPS["w"],
     ("Keldal", "G", True): [(674, 347, 20, 3), (674, 357, 20, 13), (388, 357, -14, 13), (388, 253, -14, 0), (401, 253, -8, 0), (388, 281, -14, -6), (401, 281, -10, -6)],
     ("Keldom", "G", True): [(1503, 570, 36, 0), (1503, 630, 36, None), (1101, 630, -30, None), (1101, 570, -30, 0)],
 }  # fmt: skip
@@ -228,6 +253,28 @@ def broader(c, change, share=0.8):
         out.append(
             np.stack([(x + (s[:, 0] - x) * (1 + share * change.up)) * change.wide, s[:, 1]], 1)
         )
+    return out
+
+
+def spread(contours, gap):
+    """The letters of a catchword move apart, each with its stones and openings."""
+    boxes = [(p.min(0), p.max(0)) for p in map(flat, contours)]
+    tall = max(hi[1] - lo[1] for lo, hi in boxes)
+    letters = [k for k, (lo, hi) in enumerate(boxes) if hi[1] - lo[1] > 0.8 * tall]
+    letters = [k for k in letters if area(contours[k]) > 0]
+    letters.sort(key=lambda k: boxes[k][0][0])
+    if len({round(boxes[k][0][1] / tall * 5) for k in letters}) > 1:
+        return contours  # set in two lines
+    out = []
+    for c, (lo, hi) in zip(contours, boxes):
+        mid = (lo + hi) / 2
+        mine = [
+            i
+            for i, k in enumerate(letters)
+            if (boxes[k][0] <= mid).all() and (mid <= boxes[k][1]).all()
+        ]
+        dx = (mine[0] - (len(letters) - 1) / 2) * gap if mine else 0
+        out.append([s + (dx, 0) for s in c])
     return out
 
 
@@ -359,6 +406,8 @@ def drawn(job):
     )
     done = dict(zip(rest, done)) | wavy
     cs = [done[i] if i in done else swollen(c, change, family.scale) for i, c in enumerate(cs)]
+    if name.endswith(".word") and change.up > 0:
+        cs = spread(cs, 120 * change.up * family.scale / 2)
     if name in ("L_a", "L_A") and change.up > 0:
         # the small A keeps clear of the stem of the L
         x = max(contours, key=area)[0][0][0] + 200 * family.scale
@@ -368,7 +417,7 @@ def drawn(job):
             for c, o in zip(cs, contours)
         ]
     if raised(name) or name.endswith(".dnom"):
-        side = side * 0.6 + max(change.up, 0) * 30 * family.scale
+        side = side * 0.6 + max(change.up, 0) * 10 * family.scale
     return [[s + (side, dy) for s in c] for c in cs], (advance * change.wide + 2 * side)
 
 
