@@ -107,14 +107,23 @@ class Signs:
         def f(w):
             x0, y0, _, y1 = e.box(w)
             t = UP[w]
-            dx = {100: 330, 400: 330, 900: 335}[w] - x0
+            dx = {100: 340, 400: 452, 900: 492}[w] - x0
             stem = x0 + dx
-            leg = [(34 + t * 0.5, a.box(w)[1]), (stem + t * 0.62, y1 - 6)]
-            low = y0 + (y1 - y0) * 0.25
+            lean = t * {100: 1, 400: 0.84, 900: 0.8}[w]
+            leg = [(34 + lean * 0.5, a.box(w)[1]), (stem + t * 0.42, y1 - 6)]
+            low = y0 + (y1 - y0) * 0.22
             left = 34 + t * 0.9 + 60
             cs = [[s + (dx, 0) for s in c] for c in e[w][0]]
-            cs.append(slab(leg, t * 1.02, y1 - LEVEL[w] * 0.98, self.soft(w)))
-            cs.append(self.bar(w, left, stem + t * 0.5, low, LEVEL[w] * 0.82))
+            cs.append(slab(leg, lean * 1.02, y1 - LEVEL[w] * 0.98, self.soft(w)))
+            cs.append(
+                self.bar(
+                    w,
+                    left,
+                    stem + t * 0.5,
+                    low,
+                    LEVEL[w] * {100: 0.82, 400: 0.68, 900: 0.62}[w],
+                )
+            )
             return cs, dx + e[w][1]
 
         return make(f)
@@ -125,8 +134,8 @@ class Signs:
         g, bar, post, line = self.g, self.bar, self.post, self.line
         out = {}
         out["AE"] = self.ash()
-        out["OE"] = self.pair("O", "E", 0.92)
-        out["ae"] = self.pair("a", "e", 0.95)
+        out["OE"] = self.pair("O", "E", {100: 1.12, 400: 0.92, 900: 0.92})
+        out["ae"] = self.pair("a", "e", {100: 1.15, 400: 0.95, 900: 0.95})
         out["oe"] = self.pair(
             "o", "e", 0.95 if self.round else {100: 0.3, 400: 0.9, 900: 0.9}
         )
@@ -197,17 +206,23 @@ class Signs:
             def f(l, w):
                 x = sum(l.edges(w, (y0 + y1) / 2)[:2]) / 2
                 r = UP[w] / 2 + reach
-                return [line(w, [(x - r, y0), (x + r, y1)], BAR[w] * 1.12)]
+                return [
+                    line(
+                        w,
+                        [(x - r, y0), (x + r, y1)],
+                        BAR[w] * 1.12,
+                    )
+                ]
 
-            room = {100: 34, 400: 40, 900: 40}
+            room = {100: 34, 400: 62, 900: 66}
             return (
                 self.with_(name, f)
                 .shift(room, 0, True)
                 .wide(lambda w: l[w][1] + room[w] * 1.5)
             )
 
-        out["Lslash"] = slash("L", 268, 424, 62)
-        out["lslash"] = slash("l", 262, 430, 66)
+        out["Lslash"] = slash("L", 268, 424, 72)
+        out["lslash"] = slash("l", 262, 430, 76)
 
         def through(name, reach):
 
@@ -377,17 +392,20 @@ class Signs:
             x0, _, x1, _ = o.box(w)
             t = UP[w] * 0.94
             mid = (x0 + x1) / 2
-            pts = [
-                (x1 - t * 0.52, 250),
-                (x1 - t * 0.62 - 12, 430),
-                (mid + 40, 596),
-                (mid - 104, 764),
+            pts = [(mid + 40, 596), (mid - 104, 764)]
+            if self.round:
+                pts = [(x1 - t * 0.52, 250), (x1 - t * 0.62 - 12, 430), *pts]
+            else:  # it grows out of the upper right side
+                pts = [(x1 - t * 0.98, 392), *pts]
+            across = self.line(
+                w, [(mid - 166, 600), (mid + 134, 728)], {100: 58, 400: 70, 900: 72}[w]
+            )
+            thick = [t, t * 0.94] if self.round else [t * 0.9]
+            thick += [
+                t * pick({100: 0.84, 400: 0.68, 900: 0.62}, w),
+                t * pick({100: 0.74, 400: 0.52, 900: 0.48}, w),
             ]
-            across = self.line(w, [(mid - 150, 606), (mid + 116, 722)], BAR[w] * 0.92)
-            return o[w][0] + [
-                self.line(w, pts, [t, t * 0.96, t * 0.84, t * 0.7]),
-                across,
-            ], o[w][1]
+            return [*o[w][0], self.line(w, pts, thick), across], o[w][1]
 
         return make(f)
 
@@ -401,14 +419,15 @@ class Signs:
             r = {100: 500, 400: 588, 900: 616}[w] + (46 if cap else 0)
             a = r - {100: 60, 400: 44, 900: 40}[w]  # the arch stands in from the foot
             waist = 400
+            gap = 42 if w == 100 else 0  # keep stem and foot apart
             if self.round:
                 out = corner(
                     [
                         (x, 0, -90, 0), (x + t, 4, 0, 90), (x + t - 4, 430, 90),
                         ((x + a) / 2 + t * 0.06, top - v, 0), (a - t * 0.96, 530, -90),
                         (a - t * 1.28, waist + v * 0.24, -150, -88), (a - t * 1.28, waist - v * 0.62, -88, -8),
-                        (r - t, 214, -90), (r - t * 1.35, v - 6, 186), (x + t * 1.3, v + 6, 172, -98),
-                        (x + t * 1.24, 2, -98, -8), (r - t * 1.05, -10, 4), (r, 206, 90),
+                        (r - t, 214, -90), (r - t * 1.35, v - 6, 186), (x + t * 1.3 + gap, v + 6, 172, -98),
+                        (x + t * 1.24 + gap, 2, -98, -8), (r - t * 1.05, -10, 4), (r, 206, 90),
                         (a - 10, waist - 8, 140, 40), (a, 540, 90), ((x + a) / 2 + 10, top + 8, 180),
                         (x + 4, 450, -92),
                     ],
@@ -419,7 +438,7 @@ class Signs:
                     [
                         (x + 4, 6), (x + t, 2), (x + t - 4, 520), (x + t + 30, top - v), (a - t - 24, top - v - 6),
                         (a - t, 560), (a - t * 1.3, waist + v * 0.2), (a - t * 1.22, waist - v * 0.62 - 20),
-                        (r - t, 262), (r - t - 14, v + 6), (x + t * 1.3, v - 6), (x + t * 1.24, 4),
+                        (r - t, 262), (r - t - 14, v + 6), (x + t * 1.3 + gap, v - 6), (x + t * 1.24 + gap, 4),
                         (r - 110, -8), (r - 10, 58), (r + 4, 282), (a - 26, waist - 2 + k), (a + 2, 500),
                         (a - 8, 612), (a - 116, top + 4), (x + 96, top), (x + 8, 604),
                     ],

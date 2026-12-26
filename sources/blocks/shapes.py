@@ -217,6 +217,9 @@ CRACKS = [  # how far in, how far along, how wide: from the edge to the tip
 ]
 
 
+THIN_CRACK = [(0.0, 0.0, 1.0), (0.4, 0.14, 0.72), (0.6, 0.5, 0.52), (1.0, 0.66, 0)]
+
+
 def crack(g, ci, i, t, wide, reach, way=1, kind=0):
     """Break an edge open: a jagged line that narrows into the stone."""
     out = Glyph()
@@ -225,8 +228,9 @@ def crack(g, ci, i, t, wide, reach, way=1, kind=0):
         long = np.hypot(*(s[1] - s[0]))
         d = min(d, 330)
         size = min(d, 190) * min(1, 1.25 * reach[w])
-        size *= 0.6 if w == 100 else 1  # thin strokes break straighter
         path = CRACKS[kind]
+        if w == 100:  # a thin stroke breaks nearly straight
+            size, path = d, THIN_CRACK
         mid = [p + n * d * reach[w] * a + u * way * size * b for a, b, _ in path]
         if reach[w] > 0.2:
             for m, least in zip(mid[1:], (0.5, 0.6, 0.9)):
@@ -303,7 +307,7 @@ def drop(contours, x, a, long, span):
     def slope(k, at, way):  # it leaves the letter along the letter's own edge
         v = floor(contours, k + 4 * way)
         if v is None or abs(v - at) > 16:
-            return 8
+            return 70 if a < 40 else 8  # thin feet run into the drip at once
         return float(np.clip(np.degrees(np.arctan2(at - v, 4)), 8, 58))
 
     out, back_ = -slope(span[0], l, 1), slope(span[1], r, -1)
@@ -358,7 +362,7 @@ def tongues(g, want, a, long, heights=(46, 60, 34, 76, 20)):
             if flat[1] - flat[0] > a[w] * 2.8:
                 lo, hi = flat
             t = min(
-                a[w] * (0.7 + 0.42 * size), (hi - lo) * (0.32 if w == 100 else 0.27)
+                a[w] * (0.7 + 0.42 * size), (hi - lo) * (0.41 if w == 100 else 0.27)
             )
             edge_ = min(1.8 * t, (hi - lo) / 2)
             x = lo + edge_ + (hi - lo - 2 * edge_) * share

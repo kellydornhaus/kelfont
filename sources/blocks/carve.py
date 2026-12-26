@@ -15,7 +15,7 @@ from shapes import depth, room
 
 LINES = {
     "A": "10,0 38,90 60,92 88,0; 22,30+ 78,30+",
-    "B": "9,0 9,100; 9,93+ 80,94 81,56+; 9,50+ 82,51+; 88,43+ 86,8 9,5+",
+    "B": "9,0 9,100; 9,93+ 80,94 81,56+; 9,50+ 74,51+; 88,43+ 86,8 9,5+",
     "C": "95,80 60,92 10,75 10,25 60,6 95,24",
     "D": "8,0 8,100; 8,93+ 45,94 92,72 88,20 45,5 8,6+",
     "E": "8,0 8,100; 8,92+ 100,93; 8,50+ 90,50; 8,7+ 100,8",
@@ -37,7 +37,7 @@ LINES = {
     "U": "8,100 10,8 82,12 90,100",
     "V": "10,100 40,6 58,6 90,100",
     "W": "6,100 25,6 53,74 80,6 94,100",
-    "X": "8,0 50,50 92,100; 8,100 47,54+; 55,44+ 92,0",
+    "X": "8,0 50,50+; 92,100 50,50+; 8,100 50,50+; 92,0 50,50+",
     "Y": "50,0 50,48+; 8,100 46,50+; 92,100 54,50+",
     "Z": "3,94 97,94; 86,86+ 14,14+; 3,6 100,6",
     "ampersand": "64,80 64,93 26,90 18,70 34,53 13,34 22,12 45,7 82,12 86,72; 34,53+ 84,44+",
@@ -72,7 +72,7 @@ LINES = {
     "zero": "o25,94 78,94 90,75 88,6 14,6 10,20",
     "one": "5,90 62,93 62,0",
     "two": "5,84 50,94 90,72 85,52 14,20 14,8 97,6",
-    "three": "5,88 55,93 88,82 82,56 34,53; 84,54+ 92,22 52,6 5,12",
+    "three": "5,88 55,93 88,82 82,56 34,53; 89,42+ 90,22 52,6 5,12",
     "four": "30,100 8,36 97,42; 72,65 72,40+; 72,40+ 72,0",
     "five": "97,95 25,93 18,56 65,60 90,45 88,20 50,6 5,10",
     "six": "90,98 45,88 10,50 12,18 45,5 88,10 90,42 10,46+",
@@ -82,6 +82,7 @@ LINES = {
 }  # fmt: skip
 WIDE = {100: 16, 400: 40, 900: 44}
 END = {100: 30, 400: 62, 900: 70}  # solid stone past an open end
+STRONGER = 0.17
 NEED = {100: 36, 400: 58, 900: 66}  # stone on both sides of a corner
 GAP = {100: 34, 400: 56, 900: 66}  # from the middle of the line it meets
 
@@ -240,7 +241,7 @@ def line(contours, points, ends, loop, w):
     return out
 
 
-def trimmed(end, before, others, w):
+def trimmed(end, before, others, gap, w):
     """An end pulled back from the cut it would run into."""
     u = W.unit(end - before)
     far = np.hypot(*(end - before)) + UP[w] * 0.9
@@ -257,8 +258,8 @@ def trimmed(end, before, others, w):
             if far - 1.9 * UP[w] < t < best and t > 20 and -slack <= z <= 1 + slack:
                 best, turn = t, abs(k) / np.hypot(*d)
     if best == far:
-        return end - u * GAP[w]
-    return before + u * (best - GAP[w] / max(turn, 0.4))
+        return end - u * gap
+    return before + u * (best - gap / max(turn, 0.4))
 
 
 def moved(x, a, b, power=5):
@@ -313,6 +314,10 @@ def drawn(g, plan, w):
 
 def meeting(cs, lines, w):
     """Lines that stop short of each other, in the middle of their strokes."""
+    # four arms that all meet in one spot may come nearer to it
+    gap = GAP[w] * (
+        0.6 if len(lines) == 4 and all(e == (False, True) for *_, e in lines) else 1
+    )
     now = []
     for k, (spots, loop, ends) in enumerate(lines):
         others = [z[:2] for m, z in enumerate(lines) if m != k]
@@ -320,10 +325,10 @@ def meeting(cs, lines, w):
         far = 2 if len(spots) > 4 and not loop else 9  # a line may meet itself
         if ends[0] and not loop:
             own = [*others, (spots[far:], False)]
-            spots[0] = trimmed(spots[0], spots[1], own, w)
+            spots[0] = trimmed(spots[0], spots[1], own, gap, w)
         if ends[1] and not loop:
             own = [*others, (spots[:-far], False)]
-            spots[-1] = trimmed(spots[-1], spots[-2], own, w)
+            spots[-1] = trimmed(spots[-1], spots[-2], own, gap, w)
         now.append((spots, loop, ends))
     return now
 
@@ -341,6 +346,12 @@ def carve(g, name):
     if name not in LINES:
         return None
     out = Glyph()
+    # the white line takes ink away: the lightest letters get some back first
+    k = 0 if name in ("r", "question") else STRONGER
+    more = lambda a, b: a + (b - a) * k
+    stout = [[more(s, t) for s, t in zip(c, d)] for c, d in zip(g[100][0], g[400][0])]
+    g = Glyph({w: g[w] for w in g})
+    g[100] = stout, more(g[100][1], g[400][1])
     plan = bent(g, name)
     heavy = drawn(g, plan, 400)
     for w in g:

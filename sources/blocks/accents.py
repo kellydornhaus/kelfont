@@ -76,7 +76,7 @@ def marks(g, round_):
     def ogonek(w):
         t = {100: 70, 400: 96, 900: 104}[w]
         if round_:
-            p = [(20, 26), (-46, -52), (-40, -128), (66, -146)]
+            p = [(2, 44), (-46, -52), (-40, -128), (66, -146)]
         else:
             p = [(26, 26), (-48, -60), (-30, -138), (74, -146)]
         return [tube(p, t, soft(w), round_)], 0
@@ -130,7 +130,7 @@ def letters(glyphs, codes, marks, source, places):
         if mark == 0x326:
             y = min(b.box(400)[1], 0) - 40
         if mark == 0x328:
-            y = 26
+            y = 26 + (16 if base in "Uu" else 0)
             dx = {w: b.box(w)[2] - pick({100: 60, 400: 96, 900: 104}, w) for w in b}
         if name in ("uni010F", "uni013E", "uni0165"):
             out[name] = beside(glyphs, base)
@@ -140,7 +140,13 @@ def letters(glyphs, codes, marks, source, places):
             m = m.shift(0, {w: b.box(w)[3] + 34 - m.box(w)[1] for w in m})
         else:
             m = marks[mark].shift(
-                0, {100: y + (18 if mark == 0x327 else 0), 400: y, 900: y}
+                0,
+                {
+                    100: y
+                    + (18 if mark == 0x327 else 14 if base == "U" and not low else 0),
+                    400: y,
+                    900: y,
+                },
             )
         if base in "iI" and mark in (0x302, 0x304, 0x308):  # no wider than its room
             mine = mark != 0x304 and base == "i"  # the other Regular ones stay

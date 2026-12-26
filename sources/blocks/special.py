@@ -157,10 +157,11 @@ class Special:
                         continue
                     i += more if i > first[3] else 0
                 wide = {w: v * (0.8 if k else 1) for w, v in CRACK.items()}
-                deep = {100: 0.64, 400: 0.8, 900: 0.8}
+                deep = {100: 0.8, 400: 0.8, 900: 0.8}
                 if k:
                     deep = dict.fromkeys(wide, 0.68)
                 wide[100] *= slim
+                deep[100] *= 0.75 if n == "ampersand" else 1
                 if k:  # the lightest weight has room for one crack only
                     wide[100], deep[100] = 3, 0.03
                 new = None
@@ -226,6 +227,8 @@ SHINE.get(n), 0.9 if n in ("X", "Y", "x") else 0.35,
 
         if n in "Vv":
             want = lambda *_: [(0, 0.5, 1.0)]
+        if n == "Q":  # from the middle of its tail
+            want = lambda *_: [(0, 0.05, 0.72)]
         if n in "ij":  # these two stand close together
             want = lambda *_: [(0, 0.3, 0.42)] if n == "i" else [(0, 0.6, 1.0)]
 
@@ -258,7 +261,7 @@ SHINE.get(n), 0.9 if n in ("X", "Y", "x") else 0.35,
         x = {w: g.middle(w)[0] for w in g}
         r = dice(n, "bounce", way)[0]
         g = g.rotate(way * (3.2 + 2.5 * r), x, 300).shift(0, 48 * way + 6)
-        more = 9 if n in ("T", "V", "Y", "Z", "X") else 20 if n == "c" else 0
+        more = 3 if n in ("T", "V", "Y", "Z", "X") else 20 if n == "c" else 0
         return roomy(g, {100: 7 + more, 400: 8 + more, 900: 10 + more})
 
     def faced(self, n):
@@ -456,7 +459,7 @@ ONCE = (
     "t",
     "f",
 )
-CRACK = {100: 54, 400: 74, 900: 80}
+CRACK = {100: 48, 400: 74, 900: 80}
 FOOT = {100: 96, 400: 96, 900: 92}
 
 

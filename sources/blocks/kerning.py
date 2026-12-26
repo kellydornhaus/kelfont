@@ -19,6 +19,8 @@ BY_EYE = {
     "Kelblok": {"GG": -46, "EG": 14, "GS": 14},
     "Kelblop": {"To": -34, "Te": -34, "Tc": -34, "Ta": -30, "Ts": -26},
 }
+# Letters that ran into each other in the first files, and their new value.
+MENDED = {"Kelblop": {("X", "Y"): 26}}
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
 

@@ -269,6 +269,7 @@ def prepare(name):
     else:
         special.add(fam)
     kept = kerning.existing(TTFont(HERE / "first" / f"{name}-Regular.ttf"))
+    kept |= kerning.MENDED.get(name, {})
     pairs = kerning.measure(fam, kept)
     fam.groups, fam.values = kerning.classes(fam, kept, pairs)
     fam.anchors = anchors(fam)
