@@ -179,10 +179,23 @@ class Special:
             return None
         way = 1 if dice(n, "stack")[0] > 0.5 else -1
         k = way * (0.45 if n in HOLES else 1)
-        slip = {100: 13 * k, 400: 16 * k, 900: 17 * k}
+        slip = {100: 13 * k, 400: 17 * k, 900: 18 * k}
+        r = dice(n, "chips")
+
+        def chips(k):
+            """One big and one small chip at the cut edges, by turns."""
+            big, small = (34 + 12 * r[k], 24 + 14 * r[k + 1]), (13, 11)
+            pair = [(big, small), (small, big), (small, small), (big, small)]
+            pair = pair[int(r[k + 2] * 3) :] + pair
+            return {
+                w: [[(x * z, y * z) for x, y in p] for p in pair]
+                for w, z in {100: 0.5, 400: 1, 900: 1.1}.items()
+            }
+
+        both = [(chips(0), chips(1)), (chips(2), chips(3))]
         cuts = [dict(zip((100, 400, 900), at)) for at in stones.CUTS[n]]
-        out = shapes.stacked(self.g[n], cuts, STONES, slip, 2.4 * way)
-        return roomy(out, {100: 8, 400: 9, 900: 10})
+        out = shapes.stacked(self.g[n], cuts, STONES, slip, 1.5 * way, both)
+        return roomy(out, {100: 9, 400: 11, 900: 12})
 
     def shiny(self, n):
         return shapes.shine(
@@ -191,7 +204,7 @@ class Special:
 SHINE.get(n), 0.9 if n in ("X", "Y", "x") else 0.35,
         )  # fmt: skip
 
-    def dripping(self, n):
+    def dripping(self, n, way):
         r = dice(n, "drip")
 
         def want(feet, wide):
@@ -211,9 +224,25 @@ SHINE.get(n), 0.9 if n in ("X", "Y", "x") else 0.35,
             want = lambda *_: [(0, 0.5, 1.0)]
         if n in "ij":  # these two stand close together
             want = lambda *_: [(0, 0.3, 0.42)] if n == "i" else [(0, 0.6, 1.0)]
+
+        def other(feet, wide):
+            """The same foot drips three ways, so that pp or nn never match."""
+            drips = want(feet, wide)
+            if way == 1:  # the other way round, and mostly shorter
+                sizes = [s for *_, s in drips][::-1]
+                sizes = [0.6 * s if len(drips) == 1 else s for s in sizes]
+                return [(f, 1 - k, s) for (f, k, _), s in zip(drips, sizes)]
+            if way == 2:
+                size = {1: (1.32,), 2: (0.62, 1.4), 3: (0.75, 0.42, 1.25)}[len(drips)]
+                size = (0.62,) if n == "i" else size
+                return [
+                    (f, 0.5 + (k - 0.5) * 0.7, s) for (f, k, _), s in zip(drips, size)
+                ]
+            return drips
+
         out = shapes.tongues(
             self.g[n],
-            want,
+            other,
             {100: 21, 400: 33, 900: 36},
             {100: 150, 400: 150, 900: 150},
             (20, 30, 40) if n in ("exclam", "question") else (46, 60, 34, 76, 20),
@@ -225,7 +254,7 @@ SHINE.get(n), 0.9 if n in ("X", "Y", "x") else 0.35,
         x = {w: g.middle(w)[0] for w in g}
         r = dice(n, "bounce", way)[0]
         g = g.rotate(way * (3.2 + 2.5 * r), x, 300).shift(0, 48 * way + 6)
-        more = 9 if n in ("T", "V", "Y", "Z", "X") else 0
+        more = 9 if n in ("T", "V", "Y", "Z", "X", "c") else 0
         return roomy(g, {100: 7 + more, 400: 8 + more, 900: 10 + more})
 
     def faced(self, n):
@@ -404,9 +433,26 @@ ARM = [(k, False, h) for h in (0.6, 0.5, 0.42) for k in (0.7, 0.5, 0.35, 0.2, 0.
 ARM += [(k, True, 0.6) for k in (0.7, 0.4, 0.2)]
 SHINE = {"two": TOP, "seven": TOP, "S": TOP, "X": ARM, "Y": ARM, "x": ARM}
 HOLES = {*"ABDOPQRabdegopq", "zero", "four", "six", "eight", "nine", "ampersand"}
-STONES = {100: 17, 400: 26, 900: 28}
-ONCE = ("question", "i", "l", "I", "exclam", "one", "j", "r", "t", "f")
-CRACK = {100: 42, 400: 56, 900: 60}
+STONES = {100: 24, 400: 40, 900: 43}
+ONCE = (
+    *"abdegopqsz",
+    "question",
+    "eight",
+    "nine",
+    "six",
+    "three",
+    "ampersand",
+    "i",
+    "l",
+    "I",
+    "exclam",
+    "one",
+    "j",
+    "r",
+    "t",
+    "f",
+)
+CRACK = {100: 54, 400: 74, 900: 80}
 FOOT = {100: 96, 400: 96, 900: 92}
 
 
@@ -425,7 +471,9 @@ PLANS = {
     "Kelblop": [
         ("ss01", "alt", [*CAPS, *LOW, *FIGURES], "changing"),
         ("ss02", "shine", PLAIN, "shiny"),
-        ("ss03", "drip", PLAIN, "dripping"),
+        ("ss03", "drip", PLAIN, "dripping", 0),
+        ("ss03b", "dripb", PLAIN, "dripping", 1),
+        ("ss03c", "dripc", PLAIN, "dripping", 2),
         ("ss04", "up", PLAIN, "bounced", 1),
         ("ss04b", "down", PLAIN, "bounced", -1),
         ("ss05", "face", ["O", "o", "zero", "Q"], "faced"),
@@ -551,8 +599,23 @@ def rules(fam, s, joined, top, low, raised):
         near += [f"  sub {n} {n}' lookup other;", f"  sub {n} @ANY {n}' lookup other;"]
     out.insert(2, f"@ANY = [{' '.join([*CAPS, *LOW])}];")
     feature("ss01", near, names["ss01"])
+    drips = [s.sets.get(tag, {}) for tag in ("ss03", "ss03b", "ss03c")]
+    if s.round:  # three kinds of drips by turns
+        kinds = [n for n in drips[0] if n in drips[1] and n in drips[2]]
+        for mark, some in zip("XYZ", drips):
+            out.append(f"@DRIP{mark} = [{' '.join(some[n] for n in kinds)}];")
+        swaps = [
+            "  lookup drips {",
+            *swap(drips[0]),
+            "  } drips;",
+            "  lookup turns {",
+            "    sub @DRIPX @DRIPX' by @DRIPY;",
+            "    sub @DRIPY @DRIPX' by @DRIPZ;",
+            "  } turns;",
+        ]
+        feature("ss03", swaps, names["ss03"])
     for tag in ("ss02", "ss03", "ss05", "ss06"):
-        if tag in names:
+        if tag in names and not (s.round and tag == "ss03"):
             feature(tag, swap(s.sets[tag]), names[tag])
     if s.round:
         up, down = s.sets["ss04"], s.sets["ss04b"]

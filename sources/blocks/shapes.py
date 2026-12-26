@@ -42,7 +42,33 @@ def meeting(s, spot, normal):
     return sorted((t, slope(t) > 0) for t in roots)
 
 
-def keep(contours, spot, normal):
+def chipped(loop, cuts, chips):
+    """A stone with its freshly cut corners knocked off, some more than others."""
+    loop = list(loop)
+    lines = {}
+    for k, e in enumerate(cuts):
+        before, after = (e - 1) % len(loop), (e + 1) % len(loop)
+        a, b = loop[e]
+        u, far = W.unit(b - a), np.hypot(*(b - a))
+        one, two = chips[k % len(chips)]
+        size = lambda s: max(np.hypot(*(s[-1] - s[0])), 1)
+        s = loop[before]
+        loop[before] = bend(s, 1 - min(one[1] / size(s), 0.3))[0]
+        s = loop[after]
+        loop[after] = bend(s, min(two[1] / size(s), 0.3))[1]
+        lines[e] = a + u * min(one[0], far * 0.3), b - u * min(two[0], far * 0.3)
+    out = []
+    for e, s in enumerate(loop):
+        if e not in lines:
+            out.append(s)
+            continue
+        p, q = lines[e]
+        a, b = loop[(e - 1) % len(loop)][-1], loop[(e + 1) % len(loop)][0]
+        out += [np.array(z) for z in ((a, p), (p, q), (q, b))]
+    return out
+
+
+def keep(contours, spot, normal, chips=None):
     """The part on the side of a line that its normal points to, and its plan."""
     spot, normal = np.array(spot, float), np.array(normal, float)
     along = np.array([normal[1], -normal[0]])
@@ -75,7 +101,7 @@ def keep(contours, spot, normal):
     for first in left:
         if (first[1], first[5]) in seen:
             continue
-        now, new = first, []
+        now, new, cuts = first, [], []
         while (now[1], now[5]) not in seen:
             seen.add((now[1], now[5]))
             _, ci, i, t, _, k, n = now
@@ -93,14 +119,15 @@ def keep(contours, spot, normal):
                     q = (q + 1) % len(c)
                 new.append(bend(c[j], u)[0])
             now = mate[end[1], end[5]]
+            cuts.append(len(new))
             new.append(np.array([new[-1][-1], point(contours[now[1]][now[2]], now[3])]))
-        out.append(new)
+        out.append(chipped(new, cuts, chips) if chips else new)
     return out, plan
 
 
-def half(g, line):
+def half(g, line, chips=None):
     """keep() in every weight, or None when the weights do not agree."""
-    done = {w: keep(g[w][0], *line[w]) for w in g}
+    done = {w: keep(g[w][0], *line[w], chips and chips[w]) for w in g}
     plans = {plan for _, plan in done.values()}
     if len(plans) != 1 or any(cs is None for cs, _ in done.values()):
         return None
@@ -116,20 +143,20 @@ def ink(g, y):
     return sum(q - p for p, q in pairs(g.edges(400, y)))
 
 
-def parted(g, at, gap, a):
+def parted(g, at, gap, a, chips=(None, None)):
     """What is below and above one cut; at = its height in every weight."""
     up = np.array([-math.sin(a), math.cos(a)])
     x = g.middle(400)[0]
-    low = half(g, {w: ((x, at[w] - gap[w] / 2), -up) for w in gap})
-    top = low and half(g, {w: ((x, at[w] + gap[w] / 2), up) for w in gap})
+    low = half(g, {w: ((x, at[w] - gap[w] / 2), -up) for w in gap}, chips[0])
+    top = low and half(g, {w: ((x, at[w] + gap[w] / 2), up) for w in gap}, chips[1])
     return (low, top) if low and top and thick(low) and thick(top) else None
 
 
-def stacked(g, cuts, gap, slip, tilt):
+def stacked(g, cuts, gap, slip, tilt, chips):
     """A letter as stones laid on each other, each a little to one side."""
     pieces, rest = [], g
     for k, at in enumerate(cuts):
-        low, rest = parted(rest, at, gap, math.radians(tilt * (-1) ** k))
+        low, rest = parted(rest, at, gap, math.radians(tilt * (-1) ** k), chips[k])
         pieces.append(low)
     pieces.append(rest)
     moved = [
@@ -327,7 +354,9 @@ def tongues(g, want, a, long, heights=(46, 60, 34, 76, 20)):
             flat = level(g[w][0], lo, hi)
             if flat[1] - flat[0] > a[w] * 2.8:
                 lo, hi = flat
-            t = min(a[w] * (0.7 + 0.42 * size), (hi - lo) * 0.27)
+            t = min(
+                a[w] * (0.7 + 0.42 * size), (hi - lo) * (0.32 if w == 100 else 0.27)
+            )
             edge_ = min(1.8 * t, (hi - lo) / 2)
             x = lo + edge_ + (hi - lo - 2 * edge_) * share
             h = min(1.95 * t, edge_ - 1)

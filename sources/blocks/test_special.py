@@ -47,7 +47,9 @@ class Special(unittest.TestCase):
         for f in FAMILIES:
             for tag, end in SETS[f].items():
                 names, _ = shape(f, text, **{tag: 1})
-                self.assertEqual({n.split(".")[-1] for n in names}, {end}, (f, tag))
+                self.assertEqual(
+                    {n.split(".")[-1][: len(end)] for n in names}, {end}, (f, tag)
+                )
 
     def test_doubles_differ(self):
         for f in FAMILIES:
@@ -60,6 +62,13 @@ class Special(unittest.TestCase):
     def test_bounce(self):
         names, _ = shape("Kelblop", "Balloon", ss04=1)
         self.assertEqual([n.split(".")[1] for n in names], ["up", "down"] * 3 + ["up"])
+
+    def test_drips_differ(self):
+        font, _ = files("Kelblop", "Black")
+        for text in ("pp", "nn", "ll", "ii", "nin"):
+            names, _ = shape("Kelblop", text, ss03=1)
+            self.assertEqual(len(set(names)), len(names))
+            self.assertNotEqual(font["glyf"][names[0]], font["glyf"][names[-1]])
 
     def test_faces(self):
         names, _ = shape("Kelblop", "Oo0", ss05=1)
