@@ -97,6 +97,21 @@ class Royal(unittest.TestCase):
                     [i.coordinates["wght"] for i in font["fvar"].instances], have
                 )
 
+    def test_version(self):
+        """Installed copies of the first release can be told from these files."""
+        files = [
+            f
+            for family in ("keldom", "keldal")
+            for ext in ("otf", "ttf", "woff2")
+            for f in (Path("ofl") / family).glob("*." + ext)
+        ]
+        self.assertEqual(len(files), 74)
+        for file in files:
+            font = TTFont(file)
+            self.assertEqual(font["name"].getDebugName(5), "Version 2.000", file.name)
+            self.assertTrue(font["name"].getDebugName(3).startswith("2.000;"))
+            self.assertEqual(font["head"].fontRevision, 2)
+
     def test_first_release_is_kept(self):
         for name, known in json.loads(SUMS.read_text()).items():
             file = Path("ofl") / name.split("-")[0].lower() / name
