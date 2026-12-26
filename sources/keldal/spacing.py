@@ -171,10 +171,7 @@ def fit(a, b, avg, close, text):
     if a in "FTPYVW" and b in string.ascii_lowercase and a + b not in TUNE:
         # Allow a little more air where the two sizes meet.
         target = 144 if a in "FTP" else 137
-        return (
-            round(max(-172, min(32, (target - 0.69 * avg - 0.31 * close) * 0.88)) / 2)
-            * 2
-        )
+        return round(max(-172, min(32, (target - 0.69 * avg - 0.31 * close) * 0.88)) / 2) * 2
     if a in string.digits and b in string.digits:
         if a + b == "11":
             return -16
@@ -189,9 +186,7 @@ def fit(a, b, avg, close, text):
         return round(max(-78, min(12, (152 - 0.68 * avg - 0.32 * close) * 0.56)))
     if b in ".,":
         if a in string.digits:
-            return [-65, 1, -8, -26, -12, -40, -33, -121, -26, -83][int(a)] + (
-                5 if b == "," else 0
-            )
+            return [-65, 1, -8, -26, -12, -40, -33, -121, -26, -83][int(a)] + (5 if b == "," else 0)
         if a in "VWTPFY":
             return {
                 "V": -172,

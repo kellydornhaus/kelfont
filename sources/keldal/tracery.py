@@ -608,12 +608,8 @@ class Letter:
                 )
             )
         if mode == "P":
-            return union(
-                self.stem(x, half="t"), cut(bowl(x, y, r), bowl(a, y + t, r - w + 6))
-            )
-        return union(
-            self.stem(x, half="t"), cut(bowl(x, y, r), bowl(a, y + t, r - w + 6)), leg
-        )
+            return union(self.stem(x, half="t"), cut(bowl(x, y, r), bowl(a, y + t, r - w + 6)))
+        return union(self.stem(x, half="t"), cut(bowl(x, y, r), bowl(a, y + t, r - w + 6)), leg)
 
     def S(self):
         def large():
@@ -733,9 +729,7 @@ class Letter:
         r = self.choose(423, 331)
         m = r * 0.44
         x = r - w / 2
-        self.lights.append(
-            leaf(x, h * 0.55, 29, 76) if self.small else window(x, 138, x, h - 77)
-        )
+        self.lights.append(leaf(x, h * 0.55, 29, 76) if self.small else window(x, 138, x, h - 77))
         return union(
             self.foot(x, w, True),
             path(
@@ -788,9 +782,7 @@ class Letter:
         b = x + w / 2
         r = self.choose(565, 432)
         m = (r + a) / 2
-        self.lights.append(
-            leaf(x, h * 0.55, 29, 76) if self.small else window(x, 141, x, h - 78)
-        )
+        self.lights.append(leaf(x, h * 0.55, 29, 76) if self.small else window(x, 141, x, h - 78))
         return union(
             self.foot(x, w, True),
             self.foot(r, t, True),
@@ -902,9 +894,7 @@ class Letter:
         m = (l + r) / 2 + 16
         z = 0.37 * h
         if not self.small:
-            self.lights.extend(
-                [leaf(m, 217, 57, 305), leaf(l + 71, 570, 49, 287, 0.35)]
-            )
+            self.lights.extend([leaf(m, 217, 57, 305), leaf(l + 71, 570, 49, 287, 0.35)])
         else:
             self.lights.append(leaf(m, 137, 29, 76))
 
@@ -940,9 +930,7 @@ class Letter:
         a = self.choose(181, 132)
         b = r - a
         self.lights.append(
-            leaf(r / 2, h / 2, 29, 76, -0.54)
-            if self.small
-            else window(140, 80, r - 140, h - 80)
+            leaf(r / 2, h / 2, 29, 76, -0.54) if self.small else window(140, 80, r - 140, h - 80)
         )
         d = self.d * 1.9
         return path(
@@ -973,9 +961,7 @@ def draw(c):
             "m": (484, 0),
             "t": (216, 0),
         }.get(c, (design.x, 0))
-        design.lights.append(
-            leaf(x, 276, 34 if angle else 29, 82 if angle else 76, angle)
-        )
+        design.lights.append(leaf(x, 276, 34 if angle else 29, 82 if angle else 76, angle))
     if c.upper() not in "DBRP":
         shape = cup(shape, design.h)
     if not TEXT:
@@ -1129,9 +1115,7 @@ def number_outline(c):
             (557, 88, 438, -14, 259, -14),
             (166, -14, 104, 18, 49, 45),
         )
-        return cut(
-            p, leaf(299, 697, 39, 288, math.pi / 2), leaf(475, 253, 49, 271, 0.014)
-        )
+        return cut(p, leaf(299, 697, 39, 288, math.pi / 2), leaf(475, 253, 49, 271, 0.014))
     if c == "7":
         p = path(
             (34, 557),
@@ -1147,9 +1131,7 @@ def number_outline(c):
         return cut(
             p,
             leaf(294, 698, 38, 283, math.pi / 2),
-            path(
-                (231, 58), (260, 222, 337, 389, 406, 479), (345, 332, 284, 179, 231, 58)
-            ),
+            path((231, 58), (260, 222, 337, 389, 406, 479), (345, 332, 284, 179, 231, 58)),
         )
     if c == "8":
         outer = path(
@@ -1460,9 +1442,7 @@ def punctuation(c):
     if c == "×":
         return union(rod(40, 105, 450, 515, 69), rod(40, 515, 450, 105, 69))
     if c == "÷":
-        return union(
-            box(0, 276, 486, 344), leaf(243, 113, 103, 128), leaf(243, 506, 103, 128)
-        )
+        return union(box(0, 276, 486, 344), leaf(243, 113, 103, 128), leaf(243, 506, 103, 128))
     if c in "<>":
         return path(
             (464, 565), (0, 339), (0, 282), (464, 56), (464, 131), (99, 311), (464, 490)
@@ -1498,9 +1478,7 @@ def punctuation(c):
             (409, 158),
             (488, 545),
         )
-        return union(
-            p, ring(348, 341, 161, 217, 90, 48).transform(1, 0, 0.17, 1, -52, 0)
-        )
+        return union(p, ring(348, 341, 161, 217, 90, 48).transform(1, 0, 0.17, 1, -52, 0))
     raise KeyError(c)
 
 
@@ -1656,9 +1634,7 @@ def special(c):
                 (x, m + y),
             )
 
-        p = cut(
-            union(stem, bowl(a - 28, end, radius)), bowl(a, end - d.w + 6, radius - d.t)
-        )
+        p = cut(union(stem, bowl(a - 28, end, radius)), bowl(a, end - d.w + 6, radius - d.t))
         if small or TEXT:
             return p
         return cut(
@@ -1820,9 +1796,7 @@ def symbol(c):
     if c == "`":
         return move(mark("̀"), 0, 624)
     if c in "¨¯´¸":
-        return mark(dict(zip("¨¯´¸", "̧̈̄́"))[c]).transform(
-            1, 0, 0, 1, 0, 0 if c == "¸" else 624
-        )
+        return mark(dict(zip("¨¯´¸", "̧̈̄́"))[c]).transform(1, 0, 0, 1, 0, 0 if c == "¸" else 624)
     if c in "ªº¹²³":
         p = (
             plain(draw("a" if c == "ª" else "o"), 4000)
@@ -1841,15 +1815,11 @@ def symbol(c):
     if c in "€¢":
         p = draw("C")
         if c == "¢":
-            return union(p, rod(319, -80, 319, 835, 48)).transform(
-                0.81, 0, 0, 0.81, 0, 39
-            )
+            return union(p, rod(319, -80, 319, 835, 48)).transform(0.81, 0, 0, 0.81, 0, 39)
         p = union(plain(p), box(-52, 414, 406, 465), box(-52, 295, 386, 346))
         if TEXT:
             return p
-        upper = path(
-            (80, 489), (73, 544, 104, 606, 151, 640), (126, 589, 125, 535, 80, 489)
-        )
+        upper = path((80, 489), (73, 544, 104, 606, 151, 640), (126, 589, 125, 535, 80, 489))
         return cut(p, upper, reflect(upper, CAP), leaf(77, 380, 41, 43))
     if c == "$":
         d = Letter(False)
@@ -1876,9 +1846,7 @@ def symbol(c):
         return (
             p
             if TEXT
-            else cut(
-                p, leaf(128, 542, 45, 243, 0.048), leaf(344, 55, 32, 246, math.pi / 2)
-            )
+            else cut(p, leaf(128, 542, 45, 243, 0.048), leaf(344, 55, 32, 246, math.pi / 2))
         )
     if c == "¥":
         d = Letter(False)
@@ -1911,9 +1879,7 @@ def symbol(c):
             draw("M").transform(0.43, 0, 0, 0.43, 272, 434),
         )
     if c == "№":
-        return union(
-            draw("N"), ring(789, 610, 132, 156, 66, 41), box(663, 377, 915, 423)
-        )
+        return union(draw("N"), ring(789, 610, 132, 156, 66, 41), box(663, 377, 915, 423))
     if c in "†‡":
         p = path((-24, -123), (-52, 743), (0, 777), (52, 743), (24, -123))
         bar = path((-211, 444), (0, 474), (211, 444), (211, 562), (0, 532), (-211, 562))
@@ -2033,9 +1999,7 @@ def catchword(s):
     if s == "OF THE":
         a, b = row("OF", 0.38), row("THE", 0.38)
         width = b.bounds[2]
-        return union(
-            b, move(a, (width - a.bounds[2]) / 2, 454), box(0, 356, width, 386)
-        )
+        return union(b, move(a, (width - a.bounds[2]) / 2, 454), box(0, 356, width, 386))
     p = row(s, 0.47)
     w = p.bounds[2]
     return union(
@@ -2117,9 +2081,7 @@ def ligature(seq):
         # The extended left wing of T meets the first letter's terminal.
         delta = u - 57
         q = cut(second, box(-1, h - 240, 206, h + 5))
-        return union(
-            first, move(q, delta), box(455 if a == "S" else 542, h - t, delta + 209, h)
-        )
+        return union(first, move(q, delta), box(455 if a == "S" else 542, h - t, delta + 209, h))
     if seq in ("Th", "St"):
         if a == "T":
             first = cut(first, box(364, h - 190, u + 10, h + 10))
@@ -2137,9 +2099,7 @@ def ligature(seq):
             )
             return union(first, move(second, delta))
         q = cut(second, box(-1, SMALL - 182, 161.5, SMALL + 5))
-        return union(
-            first, move(q, u - 39), box(458, SMALL - Letter(True).t, u + 125, SMALL)
-        )
+        return union(first, move(q, u - 39), box(458, SMALL - Letter(True).t, u + 125, SMALL))
     raise ValueError(seq)
 
 
@@ -2149,7 +2109,10 @@ def substitutions(metrics, more=()):
         + " ".join(gname(c) for c in string.ascii_letters + LATIN if c.isalpha())
         + "];\n"
     )
-    for feature, seqs in (("dlig", CATCH + [s for s in OPTIONAL if s != "HE"] + [*more]), ("liga", STANDARD)):
+    for feature, seqs in (
+        ("dlig", CATCH + [s for s in OPTIONAL if s != "HE"] + [*more]),
+        ("liga", STANDARD),
+    ):
         fea += "feature " + feature + " {\n"
         for s in sorted(seqs, key=len, reverse=True):
             if s in CATCH:
@@ -2169,9 +2132,7 @@ def substitutions(metrics, more=()):
         fea += f"}} {tag};\n"
     fea += "table GDEF {\n"
     for s in CATCH + OPTIONAL + STANDARD + [*more]:
-        values = " ".join(
-            str(round(metrics[lname(s)][0] * i / len(s))) for i in range(1, len(s))
-        )
+        values = " ".join(str(round(metrics[lname(s)][0] * i / len(s))) for i in range(1, len(s)))
         fea += f"LigatureCaretByPos {lname(s)} {values};\n"
     return fea + "} GDEF;\n"
 
@@ -2184,14 +2145,7 @@ def build(style="Display"):
     fb = FontBuilder(1000, isTTF=False)
     chars = "".join(
         dict.fromkeys(
-            " "
-            + string.ascii_letters
-            + DIGITS
-            + PUNCT
-            + LATIN
-            + MARKS
-            + EXTRA
-            + ORNAMENTS
+            " " + string.ascii_letters + DIGITS + PUNCT + LATIN + MARKS + EXTRA + ORNAMENTS
         )
     )
     seqs = STANDARD + OPTIONAL + CATCH
@@ -2290,9 +2244,7 @@ def build(style="Display"):
     )
     orn = (
         "feature ornm { "
-        + " ".join(
-            f"sub {gname(a)} by {gname(b)};" for a, b in zip("123456", ORNAMENTS)
-        )
+        + " ".join(f"sub {gname(a)} by {gname(b)};" for a, b in zip("123456", ORNAMENTS))
         + " } ornm;\n"
     )
     import spacing
@@ -2369,28 +2321,17 @@ def line(
             mask = Image.frombytes(
                 "L",
                 (bmp.width, bmp.rows),
-                __import__("ctypes").string_at(
-                    bmp._FT_Bitmap.buffer, bmp.pitch * bmp.rows
-                ),
+                __import__("ctypes").string_at(bmp._FT_Bitmap.buffer, bmp.pitch * bmp.rows),
             )
             l = round(x + p.x_offset * size * scale / 1000) + slot.bitmap_left
-            t = (
-                round((baseline + p.y_offset * (-size / 1000)) * scale)
-                - slot.bitmap_top
-            )
-            assert (
-                min(l, t) >= 0
-                and l + bmp.width <= image.width
-                and t + bmp.rows <= image.height
-            )
+            t = round((baseline + p.y_offset * (-size / 1000)) * scale) - slot.bitmap_top
+            assert min(l, t) >= 0 and l + bmp.width <= image.width and t + bmp.rows <= image.height
             image.paste(color, (l, t, l + bmp.width, t + bmp.rows), mask)
         x += p.x_advance * size * scale / 1000
 
 
 def save(im, file):
-    im.resize((im.width // 3, im.height // 3), Image.Resampling.LANCZOS).save(
-        ROOT / file
-    )
+    im.resize((im.width // 3, im.height // 3), Image.Resampling.LANCZOS).save(ROOT / file)
 
 
 def proof(text, size=160, file="proof.png"):
@@ -2404,9 +2345,7 @@ def sizes():
     ImageDraw.Draw(im).rectangle((0, 900, 4800, 1800), fill=DARK)
     for i, color in enumerate((INK, GOLD)):
         for y, px in ((98, 64), (177, 40), (243, 24)):
-            line(
-                im, "KINGDOM  Dragon Heroes  Drake Sigma", i * 300 + y, px, color=color
-            )
+            line(im, "KINGDOM  Dragon Heroes  Drake Sigma", i * 300 + y, px, color=color)
     save(im, "sizes.png")
 
 
