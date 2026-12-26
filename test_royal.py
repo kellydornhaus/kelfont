@@ -9,7 +9,7 @@ from fontTools.ttLib import TTFont
 
 sys.path.insert(0, "sources/shared")
 from released import SUMS, sums
-from sound import faults
+from sound import faults, thin
 
 WEIGHTS = {
     "Keldom": {
@@ -105,7 +105,8 @@ class Royal(unittest.TestCase):
     def test_clean_between_the_weights(self):
         """No contour turns round, meets another or visibly crosses itself."""
         for family, weights in WEIGHTS.items():
-            between = [min(weights.values()) + 50, 650, 800, max(weights.values())]
+            lightest, *_, heaviest = sorted(weights.values())
+            between = [lightest, lightest + 50, 650, 800, heaviest]
             for style in ("Display", "Text"):
                 font = TTFont(
                     Path("ofl") / family.lower() / f"{family}-{style}[wght].ttf"
@@ -120,6 +121,14 @@ class Royal(unittest.TestCase):
                         25,  # smaller loops lie inside the stroke and cannot be seen
                     )
                     self.assertEqual([f for f in found if "corner" not in f[1]], [])
+                    if w in (lightest, heaviest):
+                        walls = thin(
+                            font.getGlyphSet(),
+                            font.getGlyphSet(location={"wght": w}),
+                            font.getGlyphOrder(),
+                            size,
+                        )
+                        self.assertEqual(walls, [])
 
 
 if __name__ == "__main__":

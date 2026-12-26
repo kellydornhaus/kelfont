@@ -11,7 +11,7 @@ import sys
 
 import numpy as np
 from fontTools.ttLib import TTFont
-from shapely.geometry import Polygon
+from shapely.geometry import LinearRing, Polygon
 
 from files import area, flat, read
 from weights import end, start
@@ -22,6 +22,19 @@ def turns(c):
     for i, s in enumerate(c):
         a, b = end(c[i - 1]), start(s)
         out.append(float(np.degrees(np.arctan2(a[0] * b[1] - a[1] * b[0], a @ b))))
+    return out
+
+
+def thin(a, b, names, size, least=3):
+    """Walls between two contours that nearly vanish in the new weight."""
+    out = []
+    for n in names:
+        one, two = ([LinearRing(flat(c)) for c in read(g, n)] for g in (a, b))
+        for i in range(len(one)):
+            for j in range(i):
+                was, now = one[i].distance(one[j]) / size, two[i].distance(two[j]) / size
+                if now < least < was / 2:
+                    out.append((n, f"wall of {now:.1f}, was {was:.1f}"))
     return out
 
 
@@ -67,6 +80,7 @@ if __name__ == "__main__":
         tests = [(p, TTFont(p).getGlyphSet()) for p in sys.argv[2:]]
     for title, glyphs in tests:
         found = faults(font.getGlyphSet(), glyphs, names, size)
+        found += thin(font.getGlyphSet(), glyphs, names, size)
         print(title, len(found), "faults")
         for row in found:
             print("  ", *row)
