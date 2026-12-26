@@ -141,7 +141,9 @@ class Blocks(unittest.TestCase):
                 if new.get((a, b), 0) != v and ".donor" not in a + b
             }
             names = set(first(family).getGlyphOrder())
-            more = {k: (0, v) for k, v in new.items() if set(k) <= names and k not in old}
+            more = {
+                k: (0, v) for k, v in new.items() if set(k) <= names and k not in old
+            }
             mended = kerning.MENDED.get(family, {})
             self.assertEqual({k: v[1] for k, v in (wrong | more).items()}, mended)
 
@@ -184,6 +186,16 @@ class Blocks(unittest.TestCase):
                     self.assertLess(
                         difference(picture(want, n), picture(got, n)), 12, (style, c)
                     )
+
+    def test_every_shape_varies(self):
+        for family in FAMILIES:
+            f = font(family, "[wght].ttf")
+            still = [
+                n
+                for n in f.getGlyphOrder()
+                if f["glyf"][n].numberOfContours and not f["gvar"].variations.get(n)
+            ]
+            self.assertEqual([n for n in still if n != ".notdef"], [], family)
 
     def test_between_weights(self):
         """No piece turns inside out anywhere between the drawings."""
