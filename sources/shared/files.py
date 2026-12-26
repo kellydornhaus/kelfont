@@ -172,13 +172,20 @@ CALM |= dict.fromkeys(["Oslash", "oslash", "Hbar", "hbar", "yen", "cent"], 0.8)
 BY_HAND = {
     ("Keldom", "five", False): [(362, 739, -12, 4), (232, 616, -6, 0)],
     ("Keldom", "Q.sword", True): [(1178, 398, -58, 90)],
+    ("Keldom", "H_E", False): [(1114, 1400, 26, 0), (1129, 1399, 26, 0), (1142, 1398, 20, 0), (1114, 0, 26, 0), (1129, 0, 26, 0), (1141, 2, 20, 0)],
+    ("Keldom", "g", True): [(1137, 405, 30, 0), (1137, 459, 30, None), (814, 459, -24, None), (814, 405, -24, 0)],
+    ("Keldom", "F_F", True): [(940, 539, -60, None), (988, 539, -48, None), (988, 833, -48, None), (940, 833, -60, None)],
+    ("Keldom", "M_E", True): [(1612, 1064, -70, -60), (1614, 990, -30, -60)],
+    ("Keldom", "question", True): [(381, 378, None, 10), (607, 378, None, 10)],
+    ("Keldal", "g", True): [(525, 249, 15, 0), (525, 259, 15, None), (318, 259, -10, None), (318, 196, -10, -4), (331, 196, -7, -4), (318, 178, -10, -4), (331, 178, -7, -4)],
+    ("Keldal", "joinME", True): [(522, 744, -16, -4), (522, 16, -9, 4)],
     ("Keldom", "a", True): [(295, 189, 53, None)],
     ("Keldal", "k.tail", True): [(187, 166, None, -8), (234, 199, -3, -6), (236, 202, -3, -6)],
     ("Keldal", "two", False): [(373, 123, None, -4), (128, 123, -9, -4)],
     ("Keldal", "R", True): [(592, 0, -24, 0), (431, 346, 8, 0), (668, 0, 8, 0), (668, 14, 8, 4)],
     ("Keldal", "four", True): [(111, 248, 6, None)],
     ("Keldal", "ampersand", True): [(545, 234, 3, 15)],
-    ("Keldal", "G", True): [(674, 347, 20, 3), (674, 357, 20, 13), (388, 357, -14, 13), (388, 253, -14, 0), (401, 253, -8, 0)],
+    ("Keldal", "G", True): [(674, 347, 20, 3), (674, 357, 20, 13), (388, 357, -14, 13), (388, 253, -14, 0), (401, 253, -8, 0), (388, 281, -14, -6), (401, 281, -10, -6)],
     ("Keldom", "G", True): [(1503, 570, 36, 0), (1503, 630, 36, None), (1101, 630, -30, None), (1101, 570, -30, 0)],
 }  # fmt: skip
 BY_HAND |= {
@@ -188,6 +195,7 @@ BY_HAND |= {
     (f, f"{n}.tab", h): v for (f, n, h), v in BY_HAND.items() if n in ("two", "four", "five")
 }
 BY_HAND |= {("Keldom", "G.jewel", True): BY_HAND["Keldom", "G", True]}
+BY_HAND |= {("Keldom", "g.jewel", True): BY_HAND["Keldom", "g", True]}
 BY_HAND |= {("Keldom", "G.crown", True): BY_HAND["Keldom", "G", True]}
 
 COMMA = re.compile(r"(comma|semicolon|quote(left|right|dblleft|dblright|singlbase|dblbase))(\.|$)")
@@ -207,7 +215,7 @@ def wave(c, scale):
     return h < 260 * scale and (w > 1.6 * h or flat(c)[:, 1].min() > 540 * scale)
 
 
-def broader(c, change):
+def broader(c, change, share=0.8):
     """A slash gets broader along its whole length, with its flares, and keeps its height."""
     p = flat(c)
     y = p[:, 1]
@@ -218,7 +226,7 @@ def broader(c, change):
     for s in c:
         x = ends[0][0] + (s[:, 1] - ends[0][1]) * lean
         out.append(
-            np.stack([(x + (s[:, 0] - x) * (1 + 0.8 * change.up)) * change.wide, s[:, 1]], 1)
+            np.stack([(x + (s[:, 0] - x) * (1 + share * change.up)) * change.wide, s[:, 1]], 1)
         )
     return out
 
@@ -319,6 +327,7 @@ def drawn(job):
     if name in ROUND:
         heights = ()
     kinds = inlay(name, cs, family.scale)
+    split = name in ("percent", "onequarter", "onehalf", "threequarters", "perthousand")
     if re.search("tilde|hungarumlaut", name.lower()):
         # these are too thin and close to change as much as a letter
         share = 0.3 if "tilde" in name.lower() else 0
@@ -327,6 +336,9 @@ def drawn(job):
         wavy = {k: reweigh([cs[k]], [""], less, (), family.scale)[0] for k in waves}
     else:
         wavy = {}
+    if split:
+        tall = max(range(len(cs)), key=lambda k: np.ptp(flat(cs[k])[:, 1]))
+        wavy = {tall: broader(cs[tall], change, 0.55)}
     dots = [not k and dot(c, family.scale) for c, k in zip(cs, kinds)]
     rest = [i for i, d in enumerate(dots) if not d and i not in wavy]
     if re.search("cedilla|ogonek", name):

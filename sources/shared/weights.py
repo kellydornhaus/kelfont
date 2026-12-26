@@ -428,7 +428,7 @@ def true_lines(c, way, ends, scale):
     n = len(c)
     for i, s in enumerate(c):
         up = right(start(s))
-        if len(s) == 2 and abs(up[1]) > 0.9995 and ends[i][-1] > 90 * scale and ends[i][1]:
+        if len(s) == 2 and abs(up[1]) > 0.9995 and ends[i][-1] > 14 * scale and ends[i][1]:
             for q in (i, (i + 1) % n):
                 way[q][1] = up[1] * ends[i][1]
 
@@ -440,15 +440,17 @@ def lips(c, way, ends, scale):
         up = right(start(s))
         if len(s) != 2 or abs(up[1]) < 0.95 or ends[i][-1] > 30 * scale:
             continue
-        for flare, arm, near in (((i - 1) % n, (i - 2) % n, 0), ((i + 1) % n, (i + 2) % n, 1)):
-            a = c[arm]
-            if len(c[flare]) == 2 or len(a) == 4 or ends[arm][-1] < 40 * scale:
+        for step in (-1, 1):
+            arm = (i + step) % n
+            while len(c[arm]) == 4 and (arm - i) * step % n < 4:
+                arm = (arm + step) % n
+            if len(c[(i + step) % n]) == 2 or len(c[arm]) == 4 or ends[arm][-1] < 40 * scale:
                 continue
-            if right(start(a)) @ up < 0.95:
+            if right(start(c[arm])) @ up < 0.95:
                 continue
-            lift = way[(arm + 1) % n if near == 0 else arm][1]
+            lift = way[(arm + 1) % n if step < 0 else arm][1]
             for q in (i, (i + 1) % n):
-                way[q][1] = 0.95 * lift
+                way[q][1] = 1.1 * lift
 
 
 def bows(c, way, scale):
@@ -514,7 +516,7 @@ def together(c, way, scale, fixed=()):
                         for axis in (0, 1):
                             if (
                                 len(c[j]) == 2
-                                and size[j] > 60 * scale
+                                and size[j] > 20 * scale
                                 and abs(way_of[j][axis]) < 0.02
                             ):
                                 new[axis] = way[q][axis]
@@ -556,7 +558,7 @@ def angle(a, b):
     return float(np.arctan2(a[0] * b[1] - a[1] * b[0], a @ b))
 
 
-def eased(old, new):
+def eased(old, new, scale):
     """At a smooth point the curve turns with the pieces beside it, so that it stays round."""
     n = len(old)
     for i in range(n):
@@ -564,9 +566,11 @@ def eased(old, new):
         d = start(b)
         if len(a) == len(b) == 2 or abs(angle(end(a), d)) > SMOOTH:
             continue
-        if len(a) == 4 and len(b) == 4 and max(abs(d)) > 0.985:
+        if len(a) == 4 and len(b) == 4 and max(abs(d)) > 0.97:
             continue  # the far end of a bowl stays upright or level
-        if min(np.hypot(*(s[-1] - s[0])) for s in (a, b, p, q)) < 1e-6:
+        if len(a) != len(b) and max(abs(d)) > 0.999:
+            continue  # so does a curve out of an upright or level edge
+        if min(np.hypot(*(s[-1] - s[0])) for s in (a, b, p, q)) < 25 * scale:
             continue
         turns = [angle(s[-1] - s[0], t[-1] - t[0]) for s, t in ((a, p), (b, q))]
         w = np.array([1 / np.hypot(*(s[-1] - s[0])) for s in (a, b)])
@@ -659,7 +663,7 @@ def reweigh(contours, inlay, change, heights, scale=1.0, quiet=(-1e9, 0), ring=N
     for c, w in zip(solid, way):
         p = [s[0] + v for s, v in zip(c, w)]
         new = [carry(s, p[i], p[(i + 1) % len(c)]) for i, s in enumerate(c)]
-        grown.append(eased(c, new))
+        grown.append(eased(c, new, scale))
     grown = iter(grown)
     stones = [c for c, i in zip(contours, inlay) if i == "in"]
     stones = iter(set_in_line(stones, edges, way, scale))
