@@ -171,6 +171,7 @@ CALM |= dict.fromkeys(["S_T", "s_t", "M_E", "m_e", "F_F", "f_f", "L_o", "L_O"], 
 CALM |= dict.fromkeys(["O_O", "o_o", "joinOO", "joinoo"], 0.65)
 CALM |= dict.fromkeys(["M.arch", "m.arch", "W.arch", "w.arch"], 0.85)
 CALM |= dict.fromkeys(["braceleft", "braceright"], 0.25)
+BRACE = 0.7  # of Keldal, whose braces are plainer
 CALM |= dict.fromkeys(["four.sups", "four.dnom", "uni2074"], 0.75)
 CALM |= dict.fromkeys(["one", "one.tnum", "seven", "four", "four.tnum", "seven.tnum"], 0.85)
 CALM |= dict.fromkeys(["Oslash", "oslash", "Hbar", "hbar", "yen", "cent"], 0.8)
@@ -229,6 +230,8 @@ BY_HAND = {
     ("Keldom", "hbar", True): [(80, 864, None, 6), (90, 770, None, -8), (162, 842, None, 10), (62, 841, None, 6), (72, 770, None, -8), (145, 821, None, 8)],
     ("Keldom", "quotesingle", True): [(80, 1295, -22, None), (248, 1295, 22, None)],
     ("Keldom", "paragraph", True): [(1210, 1284, 24, None), (1210, 1248, 28, None), (1210, 1400, 26, 0)],
+    ("Keldom", "germandbls", True): [(x, y, -12, None) for x in (386, 414) for y in (0, 36, 54)] + [(x, y, 22, None) for x, y in ((439, 245), (403, 245), (410, -2), (479, 245), (429, 245), (436, -2))] + [(451, 35, 24, None), (477, 35, 22, None)],
+    ("Keldom", "Germandbls", True): [(496, y, -8, None) for y in (0, 40, 60)] + [(x, y, 18, None) for x, y in ((533, 1), (531, 1), (589, 51), (587, 51))],
     ("Keldom", "R.sword", True): [(655, 560, 35, None), (696, 567, 35, -27), (736, 560, 35, -27)],
     ("Keldom", "b", True): [(870, 558, 60, 8)],
     ("Keldom", "K", True): [(486, 623, 46, 110), (559, 1340, 46, None), (488, 597, 46, 110), (488, 990, 46, 0), (558, 1360, 46, None), (558, 1400, 46, 0)],
@@ -496,6 +499,8 @@ def drawn(job):
         tall = [p for p in map(flat, contours) if np.ptp(p[:, 1]) > 200 * family.scale]
         dy = float(np.median([p[:, 1].min() for p in tall]))
         heights = (float(np.median([p[:, 1].max() for p in tall])) - dy,)
+    if family.name == "Keldal" and name.startswith("brace"):
+        calm = BRACE
     change = replace(change, up=change.up * calm, level=change.level * calm)
     if change.up > 0 and family.name == "Keldom" and re.match(CURVED, name):
         change = replace(change, stones=0.4)  # the row of jewels is tight on this bend
@@ -547,7 +552,7 @@ def drawn(job):
     split = name in ("percent", "onequarter", "onehalf", "threequarters", "perthousand")
     if re.search("tilde|hungarumlaut", name.lower()):
         # these are too thin and close to change as much as a letter
-        share = 0.7 if family.name == "Keldal" else 0.45
+        share = 1.1 if family.name == "Keldal" else 0.45
         waves = [k for k, c in enumerate(cs) if wave(c, family.scale)]
         if "hungarumlaut" in name.lower() and len(cs) == 2:
             waves = [0, 1]  # the accent alone
@@ -621,6 +626,13 @@ def drawn(job):
             key=lambda k: flat(contours[k])[:, 1].min(),
         )
         cs[last] = [s + np.array([8, -16]) * change.up for s in cs[last]]
+    if change.up > 0 and (family.name, name) in (("Keldal", "uni2116"), ("Keldom", "onehalf")):
+        # the raised o keeps clear of the N, the 2 of the stroke
+        boxes = [(flat(c).min(0), flat(c).max(0)) for c in contours]
+        across = max(hi[0] for _, hi in boxes)
+        dx = np.array([(36 if name == "uni2116" else 14) * change.up * family.scale, 0])
+        advance += dx[0]
+        cs = [[s + dx for s in c] if lo[0] > 0.52 * across else c for c, (lo, _) in zip(cs, boxes)]
     if name in ("R.sword", "r.sword") and change.up > 0:
         # the sword keeps clear of the foot
         dx = 40 * change.up * family.scale
