@@ -402,11 +402,12 @@ def shine(g, inset_, thick, long, dot, tries=None, lean=0.35):
 def follow(g, w, ci, i, t, deep, thick, long, dot):
     """The bright line in one weight, or nothing when the ink is too narrow."""
     c = g[w][0][ci]
-    p = W.flat(c)
     at = point(c[i], t)
-    k = int(np.argmin(np.hypot(*(p - at).T)))
     walk, dist = [at], [0.0]
-    for q in np.concatenate([p[k + 1 :], p[: k + 1]]):
+    ahead = [point(c[i], k) for k in np.arange(t + 0.02, 1, 0.02)] + [c[i][-1]]
+    for z in [*c[i + 1 :], *c[:i]]:
+        ahead += [point(z, k) for k in np.linspace(0.05, 1, 20)]
+    for q in ahead:
         step = np.hypot(*(q - walk[-1]))
         if step < 0.5:
             continue

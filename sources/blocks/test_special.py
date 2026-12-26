@@ -84,6 +84,9 @@ class Special(unittest.TestCase):
                 names,
                 ["one.top", "two.top", "fraction", "three.low", "four.low", "five.low"],
             )
+            names, _ = shape(f, "20/7 18", frac=1)
+            self.assertEqual(names[-2:], ["one", "eight"])
+            self.assertEqual(names[3], "seven.low")
 
     def test_raised_signs(self):
         for f in FAMILIES:

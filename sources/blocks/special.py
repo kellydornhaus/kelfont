@@ -188,8 +188,7 @@ class Special:
         return shapes.shine(
             self.g[n], {100: 36, 400: 58, 900: 64}, {100: 17, 400: 34, 900: 38},
             {100: 130, 400: 130, 900: 130}, {100: 19, 400: 34, 900: 38},
-            [(k, True, 0.8) for k in (1, 0.7, 0.5)] if n == "two" else None,
-            0.9 if n in "XYxS" else 0.35,
+SHINE.get(n), 0.9 if n in ("X", "Y", "x") else 0.35,
         )  # fmt: skip
 
     def dripping(self, n):
@@ -397,6 +396,10 @@ class Special:
         return out
 
 
+TOP = [(k, True, 0.8) for k in (1, 0.7, 0.5)]
+ARM = [(k, False, h) for h in (0.6, 0.5, 0.42) for k in (0.7, 0.5, 0.35, 0.2, 0.05)]
+ARM += [(k, True, 0.6) for k in (0.7, 0.4, 0.2)]
+SHINE = {"two": TOP, "seven": TOP, "S": TOP, "X": ARM, "Y": ARM, "x": ARM}
 HOLES = {*"ABDOPQRabdegopq", "zero", "four", "six", "eight", "nine", "ampersand"}
 STONES = {100: 17, 400: 26, 900: 28}
 ONCE = ("i", "l", "I", "exclam", "one", "j", "r", "t", "f")
@@ -569,9 +572,11 @@ def rules(fam, s, joined, top, low, raised):
     else:
         feature("ss04", swap(s.sets["ss04"]), names["ss04"])
     feature("frac", [
-        "  lookup slash { sub slash by fraction; } slash;",
-        "  lookup over { sub @FIG by @TOP; } over;",
-        "  lookup under { sub [fraction @LOW] @TOP' by @LOW; } under;",
+        "  lookup over {",  # only figures that stand before a slash
+        *(f"    sub @FIG' {'@FIG ' * k}slash by @TOP;" for k in range(6)),
+        "  } over;",
+        "  lookup bar { sub @TOP slash' by fraction; } bar;",
+        "  lookup under { sub [fraction @LOW] @FIG' by @LOW; } under;",
     ])  # fmt: skip
     feature("numr", ["  sub @FIG by @TOP;"])
     feature("dnom", ["  sub @FIG by @LOW;"])
