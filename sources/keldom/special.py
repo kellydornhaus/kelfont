@@ -61,6 +61,8 @@ def jewel(ch):
             x = W / 2
         w = (x1 - x0) * (0.25 if ch != "D" else 0.27)
         t = h * 0.235
+        if ch == "G" and h < 600:
+            w, t, x = w * 0.9, t * 0.93, x - W * 0.012  # clear of the bar
         line = 15 if P.ornate else 19 if h > 600 else 17
         ink, cuts = stone(x, h / 2, w, t, line)
         r = h * 0.024

@@ -145,8 +145,12 @@ def within(small, large):
 
 
 # signs with much ink in little room change less than the letters, as signs do
-CALM = dict.fromkeys(["ampersand", "sterling", "Euro", "dollar", "section"], 0.55)
-CALM |= {"at": 0.5}
+CALM = dict.fromkeys(["ampersand", "Euro", "dollar", "section"], 0.55)
+CALM |= {"sterling": 0.45}
+CALM |= {"at": 0.5, "ampersand": 0.7}
+CALM |= dict.fromkeys(["guillemotleft", "guillemotright", "copyright", "registered"], 0.4)
+CALM |= dict.fromkeys(["germandbls", "Germandbls", "uni1E9E"], 0.55)
+CALM |= dict.fromkeys(["L_a", "L_A"], 0.7)
 CALM |= dict.fromkeys(["O_O", "o_o", "joinOO", "joinoo"], 0.75)
 CALM |= dict.fromkeys(["M.arch", "m.arch", "W.arch", "w.arch"], 0.85)
 CALM |= dict.fromkeys(["braceleft", "braceright"], 0.4)
@@ -165,9 +169,9 @@ def dot(c, scale):
 
 
 def wave(c, scale):
-    """The wave of a tilde: low and wide."""
+    """The wave of a tilde, low and wide, or a mark above a letter."""
     w, h = np.ptp(flat(c), axis=0)
-    return w > 1.6 * h and h < 260 * scale
+    return h < 260 * scale and (w > 1.6 * h or flat(c)[:, 1].min() > 540 * scale)
 
 
 def swollen(c, change, scale, share=0.55):
@@ -263,10 +267,11 @@ def drawn(job):
     if name in ROUND:
         heights = ()
     kinds = inlay(name, cs, family.scale)
-    if "tilde" in name.lower():
-        # a wave is too thin and bent to change as much as a letter
+    if re.search("tilde|hungarumlaut", name.lower()):
+        # these are too thin and close to change as much as a letter
+        share = 0.3 if "tilde" in name.lower() else 0
         waves = [k for k, c in enumerate(cs) if wave(c, family.scale)]
-        less = replace(change, up=change.up * 0.3, level=change.level * 0.3)
+        less = replace(change, up=change.up * share, level=change.level * share)
         wavy = {k: reweigh([cs[k]], [""], less, (), family.scale)[0] for k in waves}
     else:
         wavy = {}
@@ -289,6 +294,14 @@ def drawn(job):
     )
     done = dict(zip(rest, done)) | wavy
     cs = [done[i] if i in done else swollen(c, change, family.scale) for i, c in enumerate(cs)]
+    if name in ("L_a", "L_A") and change.up > 0:
+        # the small A keeps clear of the stem of the L
+        x = max(contours, key=area)[0][0][0] + 200 * family.scale
+        off = 45 * change.up * family.scale
+        cs = [
+            [s + (off, 0) for s in c] if flat(o)[:, 0].min() > x else c
+            for c, o in zip(cs, contours)
+        ]
     if raised(name) or name.endswith(".dnom"):
         side = side * 0.6 + max(change.up, 0) * 30 * family.scale
     return [[s + (side, dy) for s in c] for c in cs], (advance * change.wide + 2 * side)

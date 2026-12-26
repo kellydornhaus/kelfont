@@ -270,7 +270,9 @@ def moves(contours, change, every_height, scale, blade=(), quiet=(-1e9, 0), ring
                 g = 0 if 0 in (g1, g2) and abs(n1[1]) > 0.9 else g
                 way.append(unit(n1 + n2) * g)
                 continue
-            most = 3.2 * max(abs(g1), abs(g2), 0.01)
+            # a crevice between a stem and a curve fills up only a little
+            crevice = n1 @ n2 < -0.6 and flat1 != flat2
+            most = (1.5 if crevice else 3.2) * max(abs(g1), abs(g2), 0.01)
             if (g1 == 0) != (g2 == 0):
                 # one side stays: slide along it, no further than a blunt corner would
                 n, m, g = (n1, n2, g2) if g1 == 0 else (n2, n1, g1)
@@ -291,6 +293,13 @@ def moves(contours, change, every_height, scale, blade=(), quiet=(-1e9, 0), ring
         for i in range(len(c)):
             boss(c, way, i, ends, scale)
         slabs(c, way, scale)
+        lips(c, way, ends, scale)
+        for s, v in zip(c, way):
+            # no corner leaves the line it stands on
+            if abs(s[0][1]) < 12 * scale:
+                v[1] = max(v[1], 0)
+            elif any(abs(s[0][1] - h) < 12 * scale for h in heights):
+                v[1] = min(v[1], 0)
         fixed = set()
         for i, s in enumerate(c):
             blunt(c, way, i, ends, heights, scale)
@@ -385,6 +394,24 @@ def slabs(c, way, scale):
         run = []
 
 
+def lips(c, way, ends, scale):
+    """The serif at the end of a middle arm keeps standing out above and below the arm."""
+    n = len(c)
+    for i, s in enumerate(c):
+        up = right(start(s))
+        if len(s) != 2 or abs(up[1]) < 0.95 or ends[i][-1] > 30 * scale:
+            continue
+        for flare, arm, near in (((i - 1) % n, (i - 2) % n, 0), ((i + 1) % n, (i + 2) % n, 1)):
+            a = c[arm]
+            if len(c[flare]) == 2 or len(a) == 4 or ends[arm][-1] < 40 * scale:
+                continue
+            if right(start(a)) @ up < 0.95:
+                continue
+            lift = way[(arm + 1) % n if near == 0 else arm][1]
+            for q in (i, (i + 1) % n):
+                way[q][1] = 0.8 * lift
+
+
 def bows(c, way, scale):
     """A short bow between two corners, such as the start of a tail, keeps its height."""
     n = len(c)
@@ -400,6 +427,8 @@ def bows(c, way, scale):
         def height(a, m, b):
             return float((m - a) @ right(unit(b - a)))
 
+        if abs(height(a, m, b)) > 0.25 * np.hypot(*(b - a)):
+            continue  # a bowl, not a bow
         d = right(unit(b + way[j] - a - way[h]))
         new = height(a + way[h], m + way[i], b + way[j])
         way[i] = way[i] + d * (height(a, m, b) - new)
@@ -465,7 +494,28 @@ def carry(s, a, b):
 ANGLES = [np.array([np.cos(a), np.sin(a)]) for a in np.linspace(0, np.pi, 60, endpoint=False)]
 
 
-def set_in(c, edges, way, scale):
+def set_in_line(stones, edges, way, scale):
+    """Stones and windows above each other in one upright stem keep one axis."""
+    places = [placed(c, edges, way, scale) for c in stones]
+    out = []
+    for c, p in zip(stones, places):
+        if not p:
+            out.append(c)
+            continue
+        mid, d, k, shift = p
+        if abs(d[0]) > 0.99:
+            line = [
+                q for q in places if q and abs(q[1][0]) > 0.99 and abs(q[0][0] - mid[0]) < 5 * scale
+            ]
+            d = np.array([1.0, 0])
+            k = float(np.median([q[2] for q in line]))
+            shift = float(np.median([q[3] * np.sign(q[1][0]) for q in line]))
+        turn = np.eye(2) + (k - 1) * np.outer(d, d)
+        out.append([(s - mid) @ turn + mid + shift * d for s in c])
+    return out
+
+
+def placed(c, edges, way, scale):
     """A stone or window keeps its shape and its place across the stroke, and widens with it."""
     p = np.vstack([points(s, np.linspace(0, 1, 17)) for s in c])
     q = np.roll(p, -1, 0)
@@ -478,7 +528,7 @@ def set_in(c, edges, way, scale):
         if a and b:
             chords.append((a[0] + b[0], d))
     if not chords:
-        return c
+        return None
     rough = min(chords, key=lambda r: r[0])[1]
     # of the drawing's own two axes, take the one that runs across the stroke
     d = max(axes, key=lambda v: abs(v @ rough))
@@ -489,7 +539,7 @@ def set_in(c, edges, way, scale):
         if a and b and (best is None or a[0] + b[0] < 0.93 * best[0]):
             best = (a[0] + b[0], a, b)
     if best is None:
-        return c
+        return None
     t, (da, qa), (db, qb) = best
 
     def at(q):
@@ -499,8 +549,7 @@ def set_in(c, edges, way, scale):
 
     a, b = at(qa), at(qb)
     k, shift = 1 + (a - b) / t, (a * db + b * da) / t
-    turn = np.eye(2) + (k - 1) * np.outer(d, d)
-    return [(s - mid) @ turn + mid + shift * d for s in c]
+    return mid, d, k, shift
 
 
 def reweigh(contours, inlay, change, heights, scale=1.0, quiet=(-1e9, 0), ring=None):
@@ -521,11 +570,9 @@ def reweigh(contours, inlay, change, heights, scale=1.0, quiet=(-1e9, 0), ring=N
         p = [s[0] + v for s, v in zip(c, w)]
         grown.append([carry(s, p[i], p[(i + 1) % len(c)]) for i, s in enumerate(c)])
     grown = iter(grown)
-    out = []
-    for c, inner in zip(contours, inlay):
-        out.append(
-            next(grown) if not inner else set_in(c, edges, way, scale) if inner == "in" else None
-        )
+    stones = [c for c, i in zip(contours, inlay) if i == "in"]
+    stones = iter(set_in_line(stones, edges, way, scale))
+    out = [next(grown) if not i else next(stones) if i == "in" else None for i in inlay]
     k = np.array([change.wide, 1])
     out = [c and [s * k for s in c] for c in out]
     out = [
@@ -576,7 +623,7 @@ def settle(own, before, after, change):
         for d in (-side, side):
             hits = [
                 edges.hit(np.array([x, mid[1] + f * (hi - lo)[1]]), d)
-                for f in (-0.3, -0.15, 0, 0.15, 0.3)
+                for f in (-0.3, -0.15, -0.05, 0, 0.05, 0.15, 0.3)
             ]
             hits = [h[0] for h in hits if h]
             out.append(min(hits) if hits else None)
@@ -587,7 +634,7 @@ def settle(own, before, after, change):
     size = 1.0
     if a and b and c and d:
         x += ((d - c) - (b - a) * (c + d) / (a + b)) / 2
-        size = float(np.clip((c + d) / (a + b), 0.84, 1.06))
+        size = float(np.clip((c + d) / (a + b), 0.8, 1.06))
     elif a and c:
         x += a - c
         size = float(np.clip(1 - 0.3 * change.up, 0.84, 1.06))
