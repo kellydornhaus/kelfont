@@ -1596,7 +1596,7 @@ def anchor(c, p, accent):
     return round(center), round(max(t, SMALL if c.islower() else CAP) + 51)
 
 
-def accents_feature(chars):
+def accents_feature(chars, alike):
     ms = {"TOP": "".join(m for m in MARKS if m not in BOTTOM), "LOW": "̧̦", "HOOK": "̨"}
     result = ""
     for label, marks in ms.items():
@@ -1607,7 +1607,8 @@ def accents_feature(chars):
         if c not in string.ascii_letters + "ÆæŒœØø":
             continue
         p, l, _r = glyph(c)
-        result += f"pos base {gname(c)} "
+        same = [n for n, ends in alike.items() if ends and n.rsplit(".", 1)[0] == c]
+        result += f"pos base [{' '.join([gname(c), *same])}] "
         for label, marks in ms.items():
             x, y = anchor(c, p, marks[0])
             result += f"<anchor {round(x + l - p.bounds[0])} {y}> mark @MC{label} "
@@ -2055,7 +2056,7 @@ def ligature(seq):
     h = SMALL if s else CAP
     t = Letter(s).t
     pair = seq.upper()
-    if pair in ("TT", "TH", "FF") and a.isupper() == b.isupper():
+    if pair in ("TT", "TH", "TE", "FF") and a.isupper() == b.isupper():
         # A shared head replaces the two inward serifs.
         j = (270.5 if s else 364) if a.upper() == "T" else u - (123 if s else 163)
         delta = u - (59 if s else 77)
@@ -2065,9 +2066,9 @@ def ligature(seq):
             delta = u - (10 if s else 14)
         k = (161.5 if s else 206) if b.upper() == "T" else Letter(s).f
         second = cut(second, box(-2, h - 197, k, h + 5))
-        if b.upper() == "H":
+        if b.upper() in "HE":
             second = union(second, box(k, h - 16, round(2 * Letter(s).x), h))
-        if pair == "TH":
+        if pair in ("TH", "TE"):
             delta += 48
         end = delta + k
         return union(first, move(second, delta), box(j - 3, h - t, end + 7, h))
@@ -2084,12 +2085,13 @@ def ligature(seq):
         delta = u - 64
         x = Letter(s).w + Letter(s).f - 10
         leg = delta + (48 if b.islower() else 65)
+        k = h / CAP
         first = cut(first, box(x + 10, -1, u + 1, h * 0.36))
         bridge = path(
             (x, 0),
             (leg, 0),
             (leg + 6, 0.65 * t),
-            (leg - 36, 0.61 * t, x + 107, t, x + 62, t),
+            (leg - 36 * k, 0.61 * t, x + 107 * k, t, x + 62 * k, t),
             (x, t),
         )
         return union(first, bridge, move(second, delta))
@@ -2141,18 +2143,20 @@ def ligature(seq):
     raise ValueError(seq)
 
 
-def substitutions(metrics):
+def substitutions(metrics, more=()):
     fea = (
         "@Word = ["
         + " ".join(gname(c) for c in string.ascii_letters + LATIN if c.isalpha())
         + "];\n"
     )
-    for feature, seqs in (("dlig", CATCH + OPTIONAL), ("liga", STANDARD)):
+    for feature, seqs in (("dlig", CATCH + OPTIONAL + [*more]), ("liga", STANDARD)):
         fea += "feature " + feature + " {\n"
         for s in sorted(seqs, key=len, reverse=True):
             if s in CATCH:
-                context = " ".join(gname(c) + "'" for c in s)
-                fea += f"ignore sub @Word {context}, {context} @Word; sub {context} by {lname(s)};\n"
+                low = s.lower()
+                for form in dict.fromkeys((s, low, s[0] + low[1:])):
+                    context = " ".join(gname(c) + "'" for c in form)
+                    fea += f"ignore sub @Word {context}, {context} @Word; sub {context} by {lname(s)};\n"
             else:
                 fea += "sub " + " ".join(map(gname, s)) + " by " + lname(s) + ";\n"
         fea += "} " + feature + ";\n"
@@ -2164,7 +2168,7 @@ def substitutions(metrics):
             fea += f"sub {a} by {b};\n"
         fea += f"}} {tag};\n"
     fea += "table GDEF {\n"
-    for s in CATCH + OPTIONAL + STANDARD:
+    for s in CATCH + OPTIONAL + STANDARD + [*more]:
         values = " ".join(
             str(round(metrics[lname(s)][0] * i / len(s))) for i in range(1, len(s))
         )
@@ -2193,11 +2197,16 @@ def build(style="Display"):
     seqs = STANDARD + OPTIONAL + CATCH
     names = [".notdef", *map(gname, chars), *map(lname, seqs)]
     names.extend(gname(c) + ".tab" for c in DIGITS)
-    fb.setupGlyphOrder(names)
+    import special
+
+    # these follow the first glyphs, which keep their places
+    added = special.drawings(TEXT)
+    fb.setupGlyphOrder([*names, *added])
     fb.setupCharacterMap(
         {
             **{ord(c): gname(c) for c in chars},
             **{ord(c): lname(s) for c, s in zip(PRIVATE, CATCH)},
+            **{v[3]: n for n, v in added.items() if v[3]},
         }
     )
     metrics = {}
@@ -2230,6 +2239,13 @@ def build(style="Display"):
         l = round(l)
         metrics[name] = adv, l
         outlines[name] = encode(p.transform(1, 0, 0, 1, l - x, 0), adv)
+    for name, (p, l, r, *_) in added.items():
+        x, _, end, _ = p.bounds
+        wide = l is None  # figures of one width
+        adv = 618 if wide else round(end - x + l + r)
+        l = round((adv - end + x) / 2 if wide else l)
+        metrics[name] = adv, l
+        outlines[name] = encode(po.simplify(p).transform(1, 0, 0, 1, l - x, 0), adv)
     fb.setupHorizontalMetrics(metrics)
     fb.setupHorizontalHeader(ascent=1010, descent=-240)
     fb.setupNameTable(
@@ -2281,10 +2297,17 @@ def build(style="Display"):
     )
     import spacing
 
-    kern = spacing.feature(fb.font, TEXT)
-    addOpenTypeFeaturesFromString(
-        fb.font, orn + substitutions(metrics) + accents_feature(chars) + kern
-    )
+    alike = {n: v[4] for n, v in added.items()}
+    kern = spacing.feature(fb.font, TEXT, alike)
+    code = [
+        special.layout(added, chars),
+        orn,
+        substitutions(metrics, special.MORE),
+        special.late_layout(added),
+        accents_feature(chars, alike),
+        kern,
+    ]
+    addOpenTypeFeaturesFromString(fb.font, "\n".join(code))
     fb.font.recalcTimestamp = False
     fb.font["head"].created = fb.font["head"].modified = 3881001600
     out = DIST / (ps + ".otf")
@@ -2295,7 +2318,7 @@ def build(style="Display"):
 
     gs = fb.font.getGlyphSet()
     glyf = {}
-    for n in names:
+    for n in [*names, *added]:
         pen = TTGlyphPen(None)
         gs[n].draw(Cu2QuPen(pen, 0.34, reverse_direction=True))
         glyf[n] = pen.glyph()

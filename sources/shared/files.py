@@ -1,0 +1,582 @@
+"""Every weight of a family, and its variable fonts, from the finished fonts of one weight.
+
+    python files.py keldom
+    python files.py keldal
+
+The first weight is taken as it is. Two further drawings, the lightest and the heaviest,
+are made from it by weights.py; every other weight is a mix of these three.
+"""
+
+import copy
+import io
+import sys
+import time
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+
+import freetype
+import numpy as np
+from fontTools.cu2qu import curves_to_quadratic
+from fontTools.designspaceLib import (
+    AxisDescriptor,
+    DesignSpaceDocument,
+    InstanceDescriptor,
+    SourceDescriptor,
+)
+from fontTools.otlLib.builder import buildStatTable
+from fontTools.pens.recordingPen import DecomposingRecordingPen
+from fontTools.pens.t2CharStringPen import T2CharStringPen
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib import TTFont
+from fontTools.ttLib.tables.otBase import ValueRecord
+from fontTools.varLib import build as merge
+
+from weights import Change, points, reweigh
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+
+
+@dataclass
+class Family:
+    name: str
+    present: int  # the weight that was drawn
+    names: dict  # weight -> name of its style
+    heights: tuple  # of capitals and small letters
+    small: float  # height of the raised figures
+    scale: float  # units in a thousandth of the size
+    error: float  # units a quadratic curve may stray
+    grid: float  # what the points of the curves are rounded to
+
+    @property
+    def ends(self):
+        return min(self.names), max(self.names)
+
+
+FAMILIES = {
+    "keldom": Family(
+        "Keldom",
+        400,
+        {300: "Light", 400: "Regular", 500: "Medium", 600: "SemiBold", 700: "Bold", 900: "Black"},
+        (1400, 1020),
+        840,
+        2,
+        0.5,
+        1,
+    ),
+    "keldal": Family(
+        "Keldal",
+        600,
+        {400: "Regular", 500: "Medium", 600: "SemiBold", 700: "Bold", 900: "Black"},
+        (760, 552),
+        433,
+        1,
+        0.34,
+        1 / 64,
+    ),
+}
+LIGHT = Change(up=-0.26, level=-0.2, wide=0.985, air=0.7)
+HEAVY = Change(up=0.33, level=0.28, wide=1.06, air=0.7)
+STEM = 160  # of a capital, in thousandths; the sides follow it
+
+
+# ---- outlines ---------------------------------------------------------------
+
+
+def read(glyphs, name):
+    """Contours of one glyph as lists of segments."""
+    pen = DecomposingRecordingPen(glyphs)
+    glyphs[name].draw(pen)
+    out, c, p, first = [], None, None, None
+    for op, a in pen.value:
+        a = [np.array(q, float) for q in a]
+        if op == "moveTo":
+            c, p, first = [], a[0], a[0]
+        elif op in ("lineTo", "curveTo"):
+            if np.hypot(*(a[-1] - p)) > 0 or op == "curveTo":
+                c.append(np.array([p, *a]))
+            p = a[-1]
+        elif c:
+            if np.hypot(*(p - first)) > 1e-6:
+                c.append(np.array([p, first]))
+            out.append(c)
+    return out
+
+
+def flat(c, n=8):
+    return np.vstack([points(s, np.linspace(0, 1, n + 1))[:-1] for s in c])
+
+
+def area(c):
+    p = flat(c)
+    q = np.roll(p, -1, 0)
+    return float((p[:, 0] * q[:, 1] - q[:, 0] * p[:, 1]).sum() / 2)
+
+
+def width(c):
+    """Of the narrowest strip that holds the contour."""
+    p = flat(c)
+    return min(np.ptp(p @ (np.cos(a), np.sin(a))) for a in np.linspace(0, np.pi, 36))
+
+
+RAISED = {"uni00B9", "uni00B2", "uni00B3", *(f"uni{i:04X}" for i in range(0x2070, 0x207A))}
+SMALL_PRINT = set("onehalf onequarter threequarters percent perthousand ordfeminine ordmasculine copyright registered trademark uni2116 numero at at.case currency degree section".split())  # fmt: skip
+ORNAMENTS = {"crown", "dividerleft", "dividerright", "dividermiddle", "leaf", "star"}
+ORNAMENTS |= {f"uniE00{i}" for i in range(6)}
+
+
+def raised(name):
+    return name in RAISED or name.endswith((".sups", "superior"))
+
+
+def within(small, large):
+    return (large.min(0) < small.min(0)).all() and (large.max(0) > small.max(0)).all()
+
+
+def inlay(name, contours, scale):
+    """What each contour is: "" for the letter, "in" for a stone or window, "own" for an ornament."""
+    if raised(name) or name in SMALL_PRINT or name.endswith((".plain", ".plain.tnum", ".dnom")):
+        return [""] * len(contours)
+    out, flats = [], [flat(c) for c in contours]
+    for c in contours:
+        a, w = area(c), width(c)
+        thin = w < 70 * scale if a < 0 else w < 56 * scale and a < 9000 * scale**2
+        out.append("in" if thin else "")
+    # a dot over a letter is not an inlay: it lies in no hole
+    holes = [p for c, p, i in zip(contours, flats, out) if i and area(c) < 0]
+    for k, c in enumerate(contours):
+        if out[k] and area(c) > 0 and not any(within(flats[k], h) for h in holes):
+            out[k] = ""
+    kind = name.rsplit(".", 1)[-1]
+    body = max(range(len(contours)), key=lambda k: area(contours[k]))
+    for k, c in enumerate(contours):
+        if kind not in ("rose", "jewel", "crown", "sword") or area(c) < 0 or k == body or out[k]:
+            continue
+        lo, hi = flats[k].min(0), flats[k].max(0)
+        beam = kind == "sword" and lo[1] < -30 * scale
+        top = kind == "crown" and lo[1] > max(flats[body][:, 1]) - 30 * scale
+        middle = kind in ("rose", "jewel") and hi[0] - lo[0] < 300 * scale
+        if beam or top or middle:
+            for j, p in enumerate(flats):
+                if j == k or within(p, flats[k]):
+                    out[j] = "own"
+    return out
+
+
+def drawn(job):
+    """One glyph in one weight: contours and advance."""
+    family, name, contours, advance, change = job
+    if not contours:
+        return [], advance * change.wide
+    if name in ORNAMENTS:
+        return contours, advance
+    heights, dy = family.heights, 0
+    if raised(name):
+        dy = family.heights[0] - family.small
+    if raised(name) or name.endswith(".dnom"):
+        heights = (family.small,)
+    side = change.up * STEM * family.scale / 2 * change.air if advance else 0
+    if name.endswith((".tnum", ".tab")) and change.up > 0:
+        side += 40 * change.up * family.scale  # these are never kerned, and 44 must not touch
+    cs = [[s - (0, dy) for s in c] for c in contours]
+    cs = reweigh(cs, inlay(name, cs, family.scale), change, heights, family.scale)
+    if raised(name) or name.endswith(".dnom"):
+        side *= 0.6
+    return [[s + (side, dy) for s in c] for c in cs], (advance * change.wide + 2 * side)
+
+
+def rounded(contours, grid):
+    return [[np.round(s / grid) * grid for s in c] for c in contours]
+
+
+# ---- one weight -------------------------------------------------------------
+
+
+class Master:
+    """Outlines, widths and spacing of one weight."""
+
+    def __init__(self, family, glyphs, change=None):
+        self.family, self.change = family, change
+        self.contours = {n: rounded(c, family.grid) for n, (c, _) in glyphs.items()}
+        self.advance = {n: round(a) for n, (_, a) in glyphs.items()}
+
+    def x(self, x, name=None):
+        """Where a mark or a caret goes."""
+        if not self.change:
+            return x
+        side = self.change.up * STEM * self.family.scale / 2 * self.change.air
+        return round(x * self.change.wide + (side if self.advance.get(name, 1) else 0))
+
+
+def mix(a, b, t):
+    """A master between two others."""
+    out = copy.copy(a)
+    grid = a.family.grid
+    out.contours = {
+        n: rounded([[p + (q - p) * t for p, q in zip(c, d)] for c, d in zip(a.contours[n], b.contours[n])], grid)
+        for n in a.contours
+    }  # fmt: skip
+    out.advance = {n: round(a.advance[n] + (b.advance[n] - a.advance[n]) * t) for n in a.advance}
+    out.values = [round(p + (q - p) * t) for p, q in zip(a.values, b.values)]
+    return out
+
+
+def cff(font, master):
+    top = font["CFF "].cff.topDictIndex[0]
+    sets = top.CharStrings
+    private = top.Private
+    default, nominal = private.defaultWidthX, private.nominalWidthX
+    for n, cs in master.contours.items():
+        w = master.advance[n]
+        pen = T2CharStringPen(None if w == default else w - nominal, None, roundTolerance=0)
+        for c in cs:
+            pen.moveTo(tuple(c[0][0]))
+            for s in c[:-1] if len(c[-1]) == 2 else c:
+                (pen.lineTo if len(s) == 2 else pen.curveTo)(*map(tuple, s[1:]))
+            pen.closePath()
+        sets[n] = pen.getCharString(private, sets.globalSubrs)
+    xs = [p for cs in master.contours.values() for c in cs for s in c for p in s]
+    lo, hi = np.min(xs, 0), np.max(xs, 0)
+    top.FontBBox = [int(np.floor(v)) for v in lo] + [int(np.ceil(v)) for v in hi]
+
+
+def quadratics(per, error):
+    """The same quadratic curves for a list of masters: name -> one list of contours each."""
+    out = [{} for _ in per]
+    for n in per[0].contours:
+        rows = [[] for _ in per]
+        for group in zip(*(m.contours[n] for m in per)):
+            group = [[s[::-1] for s in c[::-1]] for c in group]
+            # start after the longest piece, so that closing drops the same point everywhere
+            size = [min(np.hypot(*(c[i][-1] - c[i][0])) for c in group) for i in range(len(group[0]))]  # fmt: skip
+            k = int(np.argmax(size)) + 1
+            group = [c[k:] + c[:k] for c in group]
+            parts = [[c[0][0]] for c in group]
+            for segs in zip(*group):
+                if len(segs[0]) == 2:
+                    new = [[s[1]] for s in segs]
+                else:
+                    new = curves_to_quadratic(
+                        [[tuple(p) for p in s] for s in segs], [error] * len(segs), True
+                    )
+                    new = [[np.array(p) for p in s[1:]] for s in new]
+                for part, s in zip(parts, new):
+                    part.append(s)
+            for row, part in zip(rows, parts):
+                row.append(part)
+        for o, row in zip(out, rows):
+            o[n] = row
+    return out
+
+
+def truetype(font, master, curves):
+    glyf = font["glyf"]
+    whole = lambda p: tuple(int(np.floor(v + 0.5)) for v in p)  # noqa: E731
+    for n, cs in curves.items():
+        pen = TTGlyphPen(None)
+        for c in cs:
+            pen.moveTo(whole(c[0]))
+            for i, pts in enumerate(c[1:], 1):
+                if len(pts) > 1:
+                    pen.qCurveTo(*map(whole, pts))
+                elif i < len(c) - 1:
+                    pen.lineTo(whole(pts[0]))
+            pen.closePath()
+        glyf[n] = pen.glyph(dropImpliedOnCurves=False)
+
+
+# ---- spacing ----------------------------------------------------------------
+
+
+def subtables(font, kind):
+    for lookup in font["GPOS"].table.LookupList.Lookup:
+        for sub in lookup.SubTable:
+            sub = getattr(sub, "ExtSubTable", sub)
+            if sub.LookupType == kind:
+                yield sub
+
+
+def cells(font):
+    """Every number of the kerning, in one fixed order: (record holding it, table, key)."""
+    for sub in subtables(font, 2):
+        if sub.Format == 1:
+            for i, row in enumerate(sub.PairSet):
+                for r in row.PairValueRecord:
+                    yield r, sub, (i, r.SecondGlyph)
+        else:
+            for i, row in enumerate(sub.Class1Record):
+                for j, r in enumerate(row.Class2Record):
+                    yield r, sub, (i, j)
+
+
+def kerning(font):
+    return [(r.Value1.XAdvance if r.Value1 and hasattr(r.Value1, "XAdvance") else 0) for r, *_ in cells(font)]  # fmt: skip
+
+
+def owners(font, glyphs):
+    """glyph pair -> number of the cell that spaces it, as a matrix; -1 where there is none."""
+    place = {n: i for i, n in enumerate(glyphs)}
+    out = np.full((len(glyphs), len(glyphs)), -1, np.int32)
+    done = np.zeros_like(out, bool)
+    number = {}
+    for k, (_, sub, key) in enumerate(cells(font)):
+        number[id(sub), key] = k
+    for sub in subtables(font, 2):
+        for i, a in enumerate(sub.Coverage.glyphs):
+            if a not in place:
+                continue
+            row = place[a]
+            if sub.Format == 1:
+                for r in sub.PairSet[i].PairValueRecord:
+                    if (j := place.get(r.SecondGlyph)) is not None and not done[row, j]:
+                        out[row, j] = number[id(sub), (i, r.SecondGlyph)]
+                        done[row, j] = True
+                continue
+            one = sub.ClassDef1.classDefs.get(a, 0)
+            for b, j in place.items():
+                if not done[row, j] and (two := sub.ClassDef2.classDefs.get(b, 0)):
+                    out[row, j] = number[id(sub), (one, two)]
+            done[row] = True
+    return out
+
+
+def clearance(font, glyphs, scale):
+    """Smallest distance between every two neighbors, before kerning, in units."""
+    buf = io.BytesIO()
+    font.save(buf)
+    face = freetype.Face(io.BytesIO(buf.getvalue()))
+    size = 320
+    face.set_pixel_sizes(0, size)
+    unit = 1000 * scale / size
+    rows, base = round(size * 1.5), round(size * 1.12)
+    left = np.full((rows, len(glyphs)), 4000, np.int16)
+    right = left.copy()
+    for i, n in enumerate(glyphs):
+        face.load_glyph(font.getGlyphID(n), freetype.FT_LOAD_RENDER | freetype.FT_LOAD_NO_HINTING)
+        b = face.glyph.bitmap
+        if not b.rows:
+            continue
+        px = np.array(b.buffer, np.uint8).reshape(b.rows, b.pitch)[:, : b.width] > 60
+        ink = np.flatnonzero(px.any(1))
+        y = ink + base - face.glyph.bitmap_top
+        left[y, i] = px[ink].argmax(1) + face.glyph.bitmap_left
+        right[y, i] = (
+            round(font["hmtx"][n][0] / unit)
+            - face.glyph.bitmap_left
+            - b.width
+            + px[ink, ::-1].argmax(1)
+        )
+    near = np.minimum.reduce([np.roll(left, d, 0) + d * d // 2 for d in range(-6, 7)])
+    out = np.full((len(glyphs), len(glyphs)), 4000, np.int16)
+    for a, b in zip(right, near):
+        np.minimum(out, a[:, None] + b, out=out)
+    return out * unit
+
+
+def spaced(font, before, owner, glyphs, values, scale):
+    """Kerning of a new weight: the same, with room added where letters would now touch."""
+    now = clearance(font, glyphs, scale)
+    known = owner >= 0
+    kern = np.where(known, np.array([*values, 0])[owner], 0)
+    want = np.minimum(before + kern, 34 * scale)
+    short = np.where(before + kern > 0, want - now - kern, 0)
+    out = np.array(values)
+    np.maximum.at(out, owner[known], (kern + np.ceil(short))[known].astype(int))
+    loose = short[~known]
+    return [int(v) for v in out], int((loose > 12 * scale).sum())
+
+
+def fit(font, master, values):
+    """Put widths, spacing, accents and carets of one weight into a font."""
+    for n, a in master.advance.items():
+        xs = [p[0] for c in master.contours[n] for p in flat(c)]
+        font["hmtx"][n] = a, round(min(xs)) if xs else 0
+    for (r, *_), v in zip(cells(font), values):
+        r.Value1 = ValueRecord()
+        r.Value1.XAdvance = v
+    for sub in subtables(font, 2):
+        sub.ValueFormat1 = 4
+
+
+def places(font):
+    """Every anchor and caret that moves with its letter: (holder, attribute, glyph)."""
+    for sub in subtables(font, 4):
+        for n, r in zip(sub.BaseCoverage.glyphs, sub.BaseArray.BaseRecord):
+            for a in r.BaseAnchor:
+                if a:
+                    yield a, "XCoordinate", n
+    for sub in subtables(font, 5):
+        for n, r in zip(sub.LigatureCoverage.glyphs, sub.LigatureArray.LigatureAttach):
+            for part in r.ComponentRecord:
+                for a in part.LigatureAnchor:
+                    if a:
+                        yield a, "XCoordinate", n
+    carets = getattr(font["GDEF"].table, "LigCaretList", None) if "GDEF" in font else None
+    if carets:
+        for n, g in zip(carets.Coverage.glyphs, carets.LigGlyph):
+            for c in g.CaretValue:
+                yield c, "Coordinate", n
+
+
+# ---- files ------------------------------------------------------------------
+
+
+def rename(font, family, style, w):
+    """Names of one further weight."""
+    weight = family.names[w]
+    name = font["name"]
+    full = f"{family.name} {style} {weight}"
+    ps = f"{family.name}-{style}{weight}"
+    vendor = font["OS/2"].achVendID
+    for i, text in {
+        1: full,
+        2: "Regular",
+        3: f"1.000;{vendor};{ps}",
+        4: full,
+        6: ps,
+        16: family.name,
+        17: f"{style} {weight}",
+    }.items():
+        for r in [r for r in name.names if r.nameID == i]:
+            name.removeNames(i, r.platformID, r.platEncID, r.langID)
+        name.setName(text, i, 3, 1, 0x409)
+    font["OS/2"].usWeightClass = w
+    if "CFF " in font:
+        c = font["CFF "].cff
+        c.fontNames = [ps]
+        c.topDictIndex[0].FullName, c.topDictIndex[0].Weight = full, weight
+        c.topDictIndex[0].FamilyName = family.name
+    return ps
+
+
+def save(font, path):
+    font.recalcTimestamp = False
+    font.save(path)
+
+
+def web(path):
+    f = TTFont(path, recalcTimestamp=False)
+    f.flavor = "woff2"
+    f.save(path.with_suffix(".woff2"))
+
+
+def style_files(family, style, out, pool):
+    base = out / f"{family.name}-{style}"
+    otf = lambda: TTFont(base.with_suffix(".otf"))  # noqa: E731
+    ttf = lambda: TTFont(base.with_suffix(".ttf"))  # noqa: E731
+    first = otf()
+    glyphs, metrics = first.getGlyphSet(), first["hmtx"]
+    names = first.getGlyphOrder()
+    source = {n: (read(glyphs, n), metrics[n][0]) for n in names}
+    lo, hi = family.ends
+    masters = {family.present: Master(family, source)}
+    for w, change in ((lo, LIGHT), (hi, HEAVY)):
+        jobs = [(family, n, c, a, change) for n, (c, a) in source.items()]
+        new = dict(zip(names, pool.map(drawn, jobs, chunksize=24)))
+        masters[w] = Master(family, new, change)
+
+    marks = {n for n, (c, a) in source.items() if not a or not c}
+    spaced_names = [n for n in names if n not in marks and not n.endswith((".sword", ".tail"))]
+    now = kerning(first)
+    masters[family.present].values = now
+    owner = owners(first, spaced_names)
+    before = clearance(first, spaced_names, family.scale)
+    for w in (lo, hi):
+        f = otf()
+        cff(f, masters[w])
+        fit(f, masters[w], now)
+        masters[w].values, loose = spaced(f, before, owner, spaced_names, now, family.scale)
+        more = sum(a != b for a, b in zip(now, masters[w].values))
+        print(style, w, "pairs with more room:", more, "without kerning but close:", loose)
+
+    spots = [(getattr(o, k), n) for o, k, n in places(first)]
+    for m in masters.values():
+        m.places = [m.x(x, n) for x, n in spots]
+
+    def at(w):
+        if w in masters:
+            return masters[w]
+        a, b = (lo, family.present) if w < family.present else (family.present, hi)
+        t = (w - a) / (b - a)
+        m = mix(masters[a], masters[b], t)
+        m.places = [round(p + (q - p) * t) for p, q in zip(masters[a].places, masters[b].places)]
+        return m
+
+    def fill(font, m):
+        fit(font, m, m.values)
+        for (o, k, _), v in zip(places(font), m.places):
+            setattr(o, k, v)
+        return font
+
+    for w in family.names:
+        if w == family.present:
+            continue
+        m = at(w)
+        f = fill(otf(), m)
+        cff(f, m)
+        ps = rename(f, family, style, w)
+        save(f, out / f"{ps}.otf")
+        f = fill(ttf(), m)
+        truetype(f, m, quadratics([m], family.error)[0])
+        rename(f, family, style, w)
+        save(f, out / f"{ps}.ttf")
+        web(out / f"{ps}.ttf")
+        print(out / ps)
+
+    # the variable font
+    title = f"{family.name} {style} Variable"
+    short = f"{family.name}{style}"
+    ws = sorted(masters)
+    curves = quadratics([masters[w] for w in ws], family.error)
+    doc = DesignSpaceDocument()
+    doc.addAxis(
+        AxisDescriptor(name="Weight", tag="wght", minimum=lo, default=family.present, maximum=hi)
+    )
+    for w, c in zip(ws, curves):
+        f = fill(ttf(), masters[w])
+        truetype(f, masters[w], c)
+        for i in (16, 17):
+            f["name"].removeNames(i)
+        for i, text in {
+            1: title,
+            2: "Regular",
+            3: f"1.000;{f['OS/2'].achVendID};{short}-Variable",
+            4: title,
+            6: f"{short}-Variable",
+        }.items():
+            f["name"].setName(text, i, 3, 1, 0x409)
+        f["OS/2"].usWeightClass = w
+        doc.addSource(
+            SourceDescriptor(name=str(w), font=f, location={"Weight": w}, familyName=title)
+        )
+    for w, n in family.names.items():
+        doc.addInstance(
+            InstanceDescriptor(
+                name=n, familyName=title, styleName=n, postScriptFontName=f"{short}-{n}",
+                location={"Weight": w},
+            )
+        )  # fmt: skip
+    var, *_ = merge(doc)
+    values = [
+        {"value": w, "name": n, "flags": 2 if w == family.present else 0}
+        for w, n in family.names.items()
+    ]
+    buildStatTable(var, [{"tag": "wght", "name": "Weight", "values": values}], macNames=False)
+    var["name"].setName(short, 25, 3, 1, 0x409)
+    path = out / f"{family.name}-{style}[wght].ttf"
+    save(var, path)
+    web(path)
+    print(path)
+
+
+def main(which):
+    start = time.time()
+    out = ROOT / "sources" / which / "dist"
+    with ProcessPoolExecutor(6) as pool:
+        for style in ("Display", "Text"):
+            style_files(FAMILIES[which], style, out, pool)
+    print(f"{time.time() - start:.0f} s")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

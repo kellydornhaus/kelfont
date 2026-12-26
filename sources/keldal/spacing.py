@@ -11,7 +11,7 @@ import numpy as np
 from fontTools.ttLib import TTFont
 
 
-def labels(font):
+def labels(font, new=()):
     result = {
         v: chr(k)
         for k, v in font.getBestCmap().items()
@@ -24,15 +24,15 @@ def labels(font):
             if g.startswith("join") and len(g) == 6 and g[4:] != "OF"
         }
     )
-    return result
+    return {g: s for g, s in result.items() if g not in new}
 
 
-def profiles(font):
+def profiles(font, glyphs=None):
     buf = io.BytesIO()
     font.save(buf)
     face = ft.Face(io.BytesIO(buf.getvalue()))
     face.set_pixel_sizes(0, 250)
-    names = labels(font)
+    names = glyphs or labels(font)
     left = np.full((340, len(names)), 3000, dtype=np.int16)
     right = left.copy()
     for i, g in enumerate(names):
@@ -231,8 +231,11 @@ def fit(a, b, avg, close, text):
     return 0
 
 
-def feature(font, text):
-    names, left, right = profiles(font)
+def feature(font, text, alike=None):
+    # glyphs that were added later follow the plain letters at their two ends
+    alike = alike or {}
+    names = labels(font, alike)
+    _, left, right = profiles(font, names)
     floors = gaps(left, right)
     sets = [defaultdict(list), defaultdict(list)]
     identity = {s: i for i, s in enumerate(names.values())}
@@ -267,7 +270,9 @@ def feature(font, text):
         for i, (key, indices) in enumerate(classes.items()):
             name = f"@K{side}x{i}"
             ids[key] = name
-            members = " ".join(list(names)[j] for j in indices)
+            own = [list(names)[j] for j in indices]
+            follow = [g for g, ends in alike.items() if ends and ends[side] == key]
+            members = " ".join(own + follow)
             lines.append(f"{name} = [{members}];")
         keys.append(ids)
     print(len(values), "kern values,", len(sets[0]), "by", len(sets[1]), "classes")
@@ -276,10 +281,34 @@ def feature(font, text):
             *lines,
             "feature kern {",
             "lookupflag IgnoreMarks;",
+            *exceptions(font, values, sets, names, alike, 34 if text else 28),
             *(f"pos {keys[0][a]} {keys[1][b]} {v};" for (a, b), v in values.items()),
             "} kern;",
         ]
     )
+
+
+def exceptions(font, values, sets, names, alike, least):
+    """More room where a special letter would touch a neighbor that its plain form clears."""
+    order = list(names)
+    where = [{order[j]: k for k, js in s.items() for j in js} for s in sets]
+    new = [g for g, ends in alike.items() if ends]
+    for g in new:
+        where[0][g], where[1][g] = alike[g]
+    n, both = len(order), [*order, *new]
+    _, left, right = profiles(font, both)
+    floors = gaps(left, right)
+    out = []
+    for i, a in enumerate(both):
+        for j, b in enumerate(both):
+            if i < n and j < n or a not in where[0] or b not in where[1]:
+                continue
+            if any(g.endswith(".tail") for g in (a, b)) and floors[i, j] < -200:
+                continue  # a tail is never set before a sign that reaches as low
+            k = values.get((where[0][a], where[1][b]), 0)
+            if floors[i, j] + k < least:
+                out.append(f"enum pos {a} {b} {round(least - floors[i, j])};")
+    return out
 
 
 def report(path):

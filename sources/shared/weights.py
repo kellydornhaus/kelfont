@@ -56,6 +56,40 @@ def right(d):
     return np.array([d[1], -d[0]])
 
 
+def from_skia(path):
+    """Contours of a path; ink lies on the left."""
+    out = []
+    for c in path.contours:
+        segs, first, last = [], None, None
+        for op, pts in c.segments:
+            pts = [np.array(p, float) for p in pts]
+            if op == "moveTo":
+                first = last = pts[0]
+                continue
+            if op in ("closePath", "endPath"):
+                pts = [first]
+            if np.hypot(*(pts[-1] - last)) > 1e-6:
+                segs.append(np.array([last, *pts]))
+            last = pts[-1]
+        out.append(segs)
+    return out
+
+
+def to_skia(contours):
+    import pathops
+
+    p = pathops.Path()
+    for c in contours:
+        p.moveTo(*c[0][0])
+        for s in c:
+            if len(s) == 2:
+                p.lineTo(*s[1])
+            else:
+                p.cubicTo(*s[1:].ravel())
+        p.close()
+    return p
+
+
 class Edges:
     """Flattened contours that answer how far it is to the next edge."""
 
@@ -149,8 +183,17 @@ def serif(c, way, i, side, free, edges, change, scale):
     lift = free * change.level * abs(s[1][1] - s[0][1])
     for q in path:
         way[(q + 1) % n if ahead else q] = np.array([side_way, 0.0])
-    way[j if ahead else i] = np.array([side_way, lift])
-    way[i if ahead else j] = np.array([side_way, 0.0])
+    ends = side_way
+    if side_way * side > 0:
+        # two serifs that point at each other never meet
+        near = [
+            edges.hit(p + (side * scale, 0), np.array([side, 0.0]))
+            for p in points(s, (0.1, 0.5, 0.9))
+        ]
+        gap = min((h[0] for h in near if h), default=1e9)
+        ends = side * min(side_way * side, 0.24 * gap)
+    way[j if ahead else i] = np.array([ends, lift])
+    way[i if ahead else j] = np.array([ends, 0.0])
 
 
 def moves(contours, change, heights, scale):
@@ -200,8 +243,23 @@ def moves(contours, change, heights, scale):
             if flag := tip(s, heights, scale):
                 side, free = flag
                 serif(c, way, i, side, free, edges, change, scale)
-        out.append(np.array(way))
+        out.append(shut(c, np.array(way)))
     return edges, out
+
+
+def shut(c, way):
+    """A short piece that would turn round shrinks to a point instead."""
+    n = len(c)
+    for _ in range(4):
+        turned = False
+        for i, s in enumerate(c):
+            j, old = (i + 1) % n, s[-1] - s[0]
+            if (old + way[j] - way[i]) @ old < -1e-6 * (old @ old):
+                m = (s[0] + way[i] + s[-1] + way[j]) / 2
+                way[i], way[j], turned = m - s[0], m - s[-1], True
+        if not turned:
+            break
+    return way
 
 
 def carry(s, a, b):
@@ -260,7 +318,11 @@ def set_in(c, edges, way, scale):
 
 
 def reweigh(contours, inlay, change, heights, scale=1.0):
-    """New contours, piece for piece like the old. inlay: which contours lie inside a stroke."""
+    """New contours, piece for piece like the old.
+
+    inlay: "" for the letter itself, "in" for a contour inside a stroke, "own" for an
+    ornament that stands by itself and is only carried along.
+    """
     solid = [c for c, i in zip(contours, inlay) if not i]
     if not solid:
         return contours
@@ -272,12 +334,19 @@ def reweigh(contours, inlay, change, heights, scale=1.0):
     grown = iter(grown)
     out = []
     for c, inner in zip(contours, inlay):
-        if not inner:
-            out.append(next(grown))
-            continue
-        out.append(set_in(c, edges, way, scale))
+        out.append(
+            next(grown) if not inner else set_in(c, edges, way, scale) if inner == "in" else None
+        )
     k = np.array([change.wide, 1])
-    return [[s * k for s in c] for c in out]
+    own = [c for c, i in zip(contours, inlay) if i == "own"]
+    away = 0
+    if own:
+        x = np.vstack([s for c in own for s in c])[:, 0]
+        away = (x.min() + x.max()) / 2 * (change.wide - 1)
+    return [
+        [s + (away, 0) for s in old] if c is None else [s * k for s in c]
+        for c, old in zip(out, contours)
+    ]
 
 
 def mixed(a, b, t):
