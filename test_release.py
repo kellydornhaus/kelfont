@@ -1,6 +1,7 @@
 import unittest
-from fontTools.ttLib import TTFont
 from pathlib import Path
+
+from fontTools.ttLib import TTFont
 
 
 class Release(unittest.TestCase):

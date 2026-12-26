@@ -7,7 +7,7 @@
     <key>capHeight</key>
     <integer>703</integer>
     <key>copyright</key>
-    <string>Copyright 2026 The Kelblok Project Authors (https://github.com/kellydornhaus/kelfont)</string>
+    <string>Copyright 2026 Kelly Dornhaus Games LLC. Dedicated to the public domain under CC0 1.0 Universal.</string>
     <key>descender</key>
     <integer>-200</integer>
     <key>familyName</key>
@@ -19,9 +19,13 @@
     <key>openTypeHheaLineGap</key>
     <integer>0</integer>
     <key>openTypeNameLicense</key>
-    <string>This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org</string>
+    <string>CC0 1.0 Universal public domain dedication</string>
     <key>openTypeNameLicenseURL</key>
-    <string>https://openfontlicense.org</string>
+    <string>https://creativecommons.org/publicdomain/zero/1.0/</string>
+    <key>openTypeNameDesigner</key>
+    <string>Rida Bargoute, Kelly Dornhaus</string>
+    <key>openTypeNameManufacturer</key>
+    <string>Kelly Dornhaus Games LLC</string>
     <key>openTypeNameUniqueID</key>
     <string>1.00;KellyDornhausGamesLLC;Kelblok-Regular</string>
     <key>openTypeNameVersion</key>

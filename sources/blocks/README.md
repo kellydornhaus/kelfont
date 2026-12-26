@@ -40,4 +40,4 @@ Turn these on when you want them:
 
 Every special letter also has its own code, from U+E100 on, for programs without these switches.
 
-See the [SIL Open Font License 1.1](../../ofl/kelblok/OFL.txt).
+Kelblok and Kelblop by Rida Bargoute, Kelly Dornhaus are released under the [CC0 1.0 Universal public domain dedication](https://creativecommons.org/publicdomain/zero/1.0/).

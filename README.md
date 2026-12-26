@@ -1,6 +1,12 @@
 # Kelfont
 
-Font families by Kelly Dornhaus Games LLC, licensed under the [SIL Open Font License v1.1](ofl/kelblok/OFL.txt).
+Font families by Kelly Dornhaus Games LLC.
+
+Kelblok and Kelblop by Rida Bargoute, Kelly Dornhaus are released under the [CC0 1.0 Universal public domain dedication](https://creativecommons.org/publicdomain/zero/1.0/).
+Copies previously distributed under the SIL Open Font License remain valid under that license.
+
+Keldom, Keldal, Kellegg and Kelfi use the [SIL Open Font License 1.1](ofl/keldom/OFL.txt).
+The `ofl/` paths are kept for existing links.
 
 ## Families
 
@@ -18,7 +24,7 @@ ofl/
   <familyname>/
     METADATA.pb
     DESCRIPTION.en_us.html
-    OFL.txt
+    LICENSE.txt or OFL.txt
     <FontName>-<Weight>.ttf
 sources/
   <familyname>/

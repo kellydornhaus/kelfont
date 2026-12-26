@@ -1,6 +1,6 @@
 name: "Kelblop"
-designer: "Kelly Dornhaus"
-license: "OFL"
+designer: "Rida Bargoute, Kelly Dornhaus"
+license: "CC0"
 category: "DISPLAY"
 date_added: "2026-04-12"
 fonts {
@@ -10,7 +10,7 @@ fonts {
   filename: "Kelblop-Thin.ttf"
   post_script_name: "Kelblop-Thin"
   full_name: "Kelblop Thin"
-  copyright: "Copyright 2026 The Kelblop Project Authors (https://github.com/kellydornhaus/kelfont)"
+  copyright: "Copyright 2026 Kelly Dornhaus Games LLC. Dedicated to the public domain under CC0 1.0 Universal."
 }
 fonts {
   name: "Kelblop"
@@ -19,7 +19,7 @@ fonts {
   filename: "Kelblop-ExtraLight.ttf"
   post_script_name: "Kelblop-ExtraLight"
   full_name: "Kelblop ExtraLight"
-  copyright: "Copyright 2026 The Kelblop Project Authors (https://github.com/kellydornhaus/kelfont)"
+  copyright: "Copyright 2026 Kelly Dornhaus Games LLC. Dedicated to the public domain under CC0 1.0 Universal."
 }
 fonts {
   name: "Kelblop"
@@ -28,7 +28,7 @@ fonts {
   filename: "Kelblop-Light.ttf"
   post_script_name: "Kelblop-Light"
   full_name: "Kelblop Light"
-  copyright: "Copyright 2026 The Kelblop Project Authors (https://github.com/kellydornhaus/kelfont)"
+  copyright: "Copyright 2026 Kelly Dornhaus Games LLC. Dedicated to the public domain under CC0 1.0 Universal."
 }
 fonts {
   name: "Kelblop"
@@ -37,7 +37,7 @@ fonts {
   filename: "Kelblop-Regular.ttf"
   post_script_name: "Kelblop-Regular"
   full_name: "Kelblop Regular"
-  copyright: "Copyright 2026 The Kelblop Project Authors (https://github.com/kellydornhaus/kelfont)"
+  copyright: "Copyright 2026 Kelly Dornhaus Games LLC. Dedicated to the public domain under CC0 1.0 Universal."
 }
 fonts {
   name: "Kelblop"
@@ -46,7 +46,7 @@ fonts {
   filename: "Kelblop-Black.ttf"
   post_script_name: "Kelblop-Black"
   full_name: "Kelblop Black"
-  copyright: "Copyright 2026 The Kelblop Project Authors (https://github.com/kellydornhaus/kelfont)"
+  copyright: "Copyright 2026 Kelly Dornhaus Games LLC. Dedicated to the public domain under CC0 1.0 Universal."
 }
 subsets: "latin"
 subsets: "latin-ext"

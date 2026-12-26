@@ -185,19 +185,17 @@ def names(fam, style):
     label = LABELS.get(style, style)
     plain = style == "Regular"
     out = {
-        "copyright": "Copyright 2026 Kelly Dornhaus",
+        "copyright": "Copyright 2026 Kelly Dornhaus Games LLC. Dedicated to the public domain under CC0 1.0 Universal.",
         "familyName": fam if plain else f"{fam} {label}",
         "styleName": "Regular",
         "uniqueFontIdentifier": f"{VERSION};KELL;{fam}-{style}",
         "fullName": f"{fam} {label}",
         "version": f"Version {VERSION}",
         "psName": f"{fam}-{style}",
-        "manufacturer": "Kelly Dornhaus",
-        "designer": "Kelly Dornhaus",
-        "licenseDescription": "This Font Software is licensed under the SIL Open Font "
-        "License, Version 1.1. This license is available with a FAQ at: "
-        "https://openfontlicense.org",
-        "licenseInfoURL": "https://openfontlicense.org",
+        "manufacturer": "Kelly Dornhaus Games LLC",
+        "designer": "Rida Bargoute, Kelly Dornhaus",
+        "licenseDescription": "CC0 1.0 Universal public domain dedication",
+        "licenseInfoURL": "https://creativecommons.org/publicdomain/zero/1.0/",
     }
     if not plain:
         out |= {"typographicFamily": fam, "typographicSubfamily": label}
