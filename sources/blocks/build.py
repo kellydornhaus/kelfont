@@ -126,6 +126,11 @@ def rules(fam, at):
     out += [f"  @R{classname(j)} = [{' '.join(g)}];" for j, g in enumerate(rights)]
     for (i, j), row in sorted(fam.values.items()):
         out.append(f"  pos @L{classname(i)} @R{classname(j)} {number(row, at)};")
+    if fam.apart:  # added to what the pairs above give
+        out.append("  lookup apart {")
+        for (a, b), row in sorted(fam.apart.items()):
+            out.append(f"    pos {a} {b} {number(row, at)};")
+        out.append("  } apart;")
     out.append("} kern;")
     g = fam.glyphs
     for low, tag in ((False, "TOP"), (True, "BOTTOM")):
@@ -272,6 +277,7 @@ def prepare(name):
     kept |= kerning.MENDED.get(name, {})
     pairs = kerning.measure(fam, kept)
     fam.groups, fam.values = kerning.classes(fam, kept, pairs)
+    fam.apart = kerning.apart(fam, fam.beside)
     fam.anchors = anchors(fam)
     return fam
 

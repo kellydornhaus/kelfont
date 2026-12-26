@@ -137,6 +137,8 @@ class Special:
         aims = [((0.1, high), (0.95, low)), ((0.9, high), (0.05, low))]
         if r[0] > 0.5:
             aims.reverse()
+        if n == "l":  # a crack high up would make it an i
+            aims = [((0.9, 0.3), (0.1, 0.2))]
         if n in "MWVmwv":  # keep away from the joins in the middle
             spots = [s for s in spots if abs(s[0] - 0.5) > 0.27]
         out, first, more = g, None, 0
@@ -161,7 +163,8 @@ class Special:
                 if k:
                     deep = dict.fromkeys(wide, 0.68)
                 wide[100] *= slim
-                deep[100] *= 0.75 if n == "ampersand" else 1
+                if n in ("ampersand", "question"):  # a full crack would cut the end off
+                    deep = {w: v * 0.7 for w, v in deep.items()}
                 if k:  # the lightest weight has room for one crack only
                     wide[100], deep[100] = 3, 0.03
                 new = None
@@ -203,8 +206,11 @@ class Special:
         return roomy(out, {100: 9, 400: 11, 900: 12})
 
     def shiny(self, n):
+        g = self.g[n]
+        if n == "i":  # its foot stands over the tail of a j
+            g = g.wide(lambda w: self.g[n][w][1] + {100: 0, 400: 24, 900: 8}[w])
         return shapes.shine(
-            self.g[n], {100: 36, 400: 58, 900: 64}, {100: 17, 400: 34, 900: 38},
+            g, {100: 36, 400: 58, 900: 64}, {100: 17, 400: 34, 900: 38},
             {100: 130, 400: 130, 900: 130}, {100: 19, 400: 34, 900: 38},
 SHINE.get(n), 0.9 if n in ("X", "Y", "x") else 0.35,
         )  # fmt: skip
@@ -261,7 +267,7 @@ SHINE.get(n), 0.9 if n in ("X", "Y", "x") else 0.35,
         x = {w: g.middle(w)[0] for w in g}
         r = dice(n, "bounce", way)[0]
         g = g.rotate(way * (3.2 + 2.5 * r), x, 300).shift(0, 48 * way + 6)
-        more = 3 if n in ("T", "V", "Y", "Z", "X") else 20 if n == "c" else 0
+        more = {"T": 3, "V": 3, "X": 3, "Y": 9, "Z": 12, "c": 20}.get(n, 0)
         return roomy(g, {100: 7 + more, 400: 8 + more, 900: 10 + more})
 
     def faced(self, n):
@@ -443,6 +449,7 @@ HOLES = {*"ABDOPQRabdegopq", "zero", "four", "six", "eight", "nine", "ampersand"
 STONES = {100: 24, 400: 40, 900: 43}
 ONCE = (
     *"abdegopqsxz",
+    "J",
     "question",
     "eight",
     "nine",
@@ -560,6 +567,13 @@ def add(fam):
             fam.add(f"{n}.case", g[n].shift(0, up), n)
             raised[n] = f"{n}.case"
     fam.extra["before"] = rules(fam, s, joined, top, low, raised)
+    turns = [("ss02", "ss02")]
+    if s.round:
+        turns += [("ss03", "ss03b"), ("ss03b", "ss03c"), ("ss03c", "ss03")]
+        turns += [("ss04", "ss04b"), ("ss04b", "ss04")]
+    else:
+        turns += [("ss03", "ss03"), ("ss04", "ss04")]
+    fam.beside = [(s.sets[a], s.sets[b]) for a, b in turns]
     fam.dropped = s.dropped
     fam.sets = s.sets
 

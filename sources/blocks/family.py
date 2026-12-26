@@ -62,6 +62,7 @@ class Family:
         self.like, self.spots, self.gap, self.raw = like, spots, gap, raw
         self.fresh = set()  # redrawn glyphs
         self.extra = {}  # feature rules by tag
+        self.beside = []  # sets of special letters that stand side by side
 
     def add(self, name, glyph: Glyph, like=None, code=None):
         assert name not in self.glyphs, name

@@ -174,3 +174,29 @@ def classes(fam, kept, pairs):
             if row and any(row.values()):
                 values[i, j] = row
     return groups, values
+
+
+def apart(fam, sets, least=20):
+    """More room for pairs of special letters that would come too close.
+
+    sets: [({letter: glyph}, {letter: glyph})], each a left and a right set.
+    """
+    left = {n: i for i, g in enumerate(fam.groups[0]) for n in g}
+    right = {n: j for j, g in enumerate(fam.groups[1]) for n in g}
+    wide, back, out = {}, {}, {}
+    for lefts, rights in sets:
+        for n in {*lefts.values(), *rights.values()} - set(wide):
+            both = {w: Side(fam.glyphs[n], w) for w in WEIGHTS}
+            wide[n] = {w: near(s.right) for w, s in both.items()}
+            back[n] = {w: s.left for w, s in both.items()}
+        for a in lefts.values():
+            for b in rights.values():
+                now = fam.values.get((left.get(a), right.get(b)), {})
+                row = {
+                    w: least - min((wide[a][w] + back[b][w]).min(), 400) - now.get(w, 0)
+                    for w in WEIGHTS
+                }
+                row = {w: max(0, int(np.ceil(v))) for w, v in row.items()}
+                if any(row.values()):
+                    out[a, b] = row
+    return out

@@ -218,7 +218,7 @@ class Signs:
             return (
                 self.with_(name, f)
                 .shift(room, 0, True)
-                .wide(lambda w: l[w][1] + room[w] * 1.5)
+                .wide(lambda w: l[w][1] + room[w] * (1.5 if w == 100 else 2))
             )
 
         out["Lslash"] = slash("L", 268, 424, 72)
