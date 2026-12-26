@@ -135,9 +135,11 @@ class Signs:
         out = {}
         out["AE"] = self.ash()
         out["OE"] = self.pair("O", "E", {100: 1.12, 400: 0.92, 900: 0.92})
-        out["ae"] = self.pair("a", "e", {100: 1.15, 400: 0.95, 900: 0.95})
+        out["ae"] = self.pair(
+            "a", "e", {100: 1.15 if self.round else 0.55, 400: 0.95, 900: 0.95}
+        )
         out["oe"] = self.pair(
-            "o", "e", 0.95 if self.round else {100: 0.3, 400: 0.9, 900: 0.9}
+            "o", "e", 0.95 if self.round else {100: 0.55, 400: 0.9, 900: 0.9}
         )
 
         def cross(name, y, x0, x1, thick=BAR):

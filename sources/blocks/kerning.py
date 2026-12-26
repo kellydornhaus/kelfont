@@ -21,6 +21,7 @@ BY_EYE = {
 }
 # Letters that ran into each other in the first files, and their new value.
 MENDED = {"Kelblop": {("X", "Y"): 26}}
+SLANTED = {*"AVWXYvwxyk", "seven"}
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
 
@@ -196,7 +197,11 @@ def apart(fam, sets, least=20):
                     w: least - min((wide[a][w] + back[b][w]).min(), 400) - now.get(w, 0)
                     for w in WEIGHTS
                 }
-                row = {w: max(0, int(np.ceil(v))) for w, v in row.items()}
+                # a tilt can also open a hole between two slanted sides
+                hole = {w: 0 for w in WEIGHTS}
+                if a in fam.loose and fam.like[a] in SLANTED and fam.like[b] in SLANTED:
+                    hole = {w: max(v + 26, -70) for w, v in row.items()}
+                row = {w: max(min(hole[w], 0), int(np.ceil(v))) for w, v in row.items()}
                 if any(row.values()):
                     out[a, b] = row
     return out

@@ -143,7 +143,7 @@ def letters(glyphs, codes, marks, source, places):
                 0,
                 {
                     100: y
-                    + (18 if mark == 0x327 else 14 if base == "U" and not low else 0),
+                    + (18 if mark == 0x327 else 34 if base == "U" and not low else 0),
                     400: y,
                     900: y,
                 },
@@ -152,7 +152,7 @@ def letters(glyphs, codes, marks, source, places):
             mine = mark != 0x304 and base == "i"  # the other Regular ones stay
             for w in m:
                 lo, _, hi, _ = m.box(w)
-                k = 1 if w == 400 and not mine else min(1, (g[w][1] - 12) / (hi - lo))
+                k = 1 if w == 400 and not mine else min(1, (g[w][1] - 30) / (hi - lo))
                 m[w] = [[s * (k, 1) for s in c] for c in m[w][0]], m[w][1]
         m = m.shift(dx)
         out[name] = Glyph({w: (b[w][0] + m[w][0], g[w][1]) for w in g})

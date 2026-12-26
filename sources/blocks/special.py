@@ -116,6 +116,9 @@ class Special:
 
     def cracked(self, n):
         g = self.g[n]
+        if n == "question":  # placed by hand, into its right shoulder
+            deep = dict.fromkeys(CRACK, 0.75)
+            return shapes.crack(g, 0, 4, 0.5, CRACK, deep, 1, 1)
         x0, y0, x1, y1 = g.box(400)
         least = 58
         spots = []
@@ -163,7 +166,7 @@ class Special:
                 if k:
                     deep = dict.fromkeys(wide, 0.68)
                 wide[100] *= slim
-                if n in ("ampersand", "question"):  # a full crack would cut the end off
+                if n == "ampersand":  # a full crack would cut the end off
                     deep = {w: v * 0.7 for w, v in deep.items()}
                 if k:  # the lightest weight has room for one crack only
                     wide[100], deep[100] = 3, 0.03
@@ -202,7 +205,9 @@ class Special:
 
         both = [(chips(0), chips(1)), (chips(2), chips(3))]
         cuts = [dict(zip((100, 400, 900), at)) for at in stones.CUTS[n]]
-        out = shapes.stacked(self.g[n], cuts, STONES, slip, 1.5 * way, both)
+        out = shapes.stacked(
+            self.g[n], cuts, STONES, slip, SLANT.get(n, 1.5 * way), both
+        )
         return roomy(out, {100: 9, 400: 11, 900: 12})
 
     def shiny(self, n):
@@ -235,6 +240,8 @@ SHINE.get(n), 0.9 if n in ("X", "Y", "x") else 0.35,
             want = lambda *_: [(0, 0.5, 1.0)]
         if n == "Q":  # from the middle of its tail
             want = lambda *_: [(0, 0.05, 0.72)]
+        if n == "t":  # its foot has room for one
+            want = lambda *_: [(0, 0.6, 1.0)]
         if n in "ij":  # these two stand close together
             want = lambda *_: [(0, 0.3, 0.42)] if n == "i" else [(0, 0.6, 1.0)]
 
@@ -446,6 +453,7 @@ ARM = [(k, False, h) for h in (0.6, 0.5, 0.42) for k in (0.7, 0.5, 0.35, 0.2, 0.
 ARM += [(k, True, 0.6) for k in (0.7, 0.4, 0.2)]
 SHINE = {"two": TOP, "seven": TOP, "S": TOP, "X": ARM, "Y": ARM, "x": ARM}
 HOLES = {*"ABDOPQRabdegopq", "zero", "four", "six", "eight", "nine", "ampersand"}
+SLANT = {"l": 13, "four": -6}  # these need more than a level cut
 STONES = {100: 24, 400: 40, 900: 43}
 ONCE = (
     *"abdegopqsxz",
@@ -571,6 +579,7 @@ def add(fam):
     if s.round:
         turns += [("ss03", "ss03b"), ("ss03b", "ss03c"), ("ss03c", "ss03")]
         turns += [("ss04", "ss04b"), ("ss04b", "ss04")]
+        fam.loose = {*s.sets["ss04"].values(), *s.sets["ss04b"].values()}
     else:
         turns += [("ss03", "ss03"), ("ss04", "ss04")]
     fam.beside = [(s.sets[a], s.sets[b]) for a, b in turns]
