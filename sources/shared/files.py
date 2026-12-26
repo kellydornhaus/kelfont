@@ -145,17 +145,50 @@ def within(small, large):
 
 
 # signs with much ink in little room change less than the letters, as signs do
-CALM = dict.fromkeys(["ampersand", "Euro", "dollar", "section"], 0.55)
-CALM |= {"sterling": 0.45}
+CALM = dict.fromkeys(["Euro", "dollar", "section", "sterling"], 0.7)
 CALM |= {"at": 0.5, "ampersand": 0.7}
-CALM |= dict.fromkeys(["guillemotleft", "guillemotright", "copyright", "registered"], 0.4)
+CALM |= dict.fromkeys(
+    [
+        "guillemotleft",
+        "guillemotright",
+        "guilsinglleft",
+        "guilsinglright",
+        "copyright",
+        "registered",
+    ],
+    0.4,
+)
 CALM |= dict.fromkeys(["germandbls", "Germandbls", "uni1E9E"], 0.55)
 CALM |= dict.fromkeys(["L_a", "L_A"], 0.7)
+CALM |= dict.fromkeys(["S_T", "s_t", "M_E", "m_e", "F_F", "f_f", "L_o", "L_O"], 0.8)
 CALM |= dict.fromkeys(["O_O", "o_o", "joinOO", "joinoo"], 0.75)
 CALM |= dict.fromkeys(["M.arch", "m.arch", "W.arch", "w.arch"], 0.85)
 CALM |= dict.fromkeys(["braceleft", "braceright"], 0.4)
 CALM |= dict.fromkeys(["one", "one.tnum", "seven", "four", "four.tnum", "seven.tnum"], 0.85)
 CALM |= dict.fromkeys(["Oslash", "oslash", "Hbar", "hbar", "yen", "cent"], 0.8)
+
+# corners placed by eye, where no rule finds them: (x, y, dx, dy), None as the rule has it;
+# the last part of the name is True for the heaviest drawing and False for the lightest
+BY_HAND = {
+    ("Keldom", "five", False): [(362, 739, -12, 4), (232, 616, -6, 0)],
+    ("Keldom", "Q.sword", True): [(1178, 398, -58, 90)],
+    ("Keldom", "a", True): [(295, 189, 53, None)],
+    ("Keldal", "k.tail", True): [(187, 166, None, -8), (234, 199, -3, -6), (236, 202, -3, -6)],
+    ("Keldal", "two", False): [(373, 123, None, -4), (128, 123, -9, -4)],
+    ("Keldal", "R", True): [(592, 0, -24, 0), (431, 346, 8, 0), (668, 0, 8, 0), (668, 14, 8, 4)],
+    ("Keldal", "four", True): [(111, 248, 6, None)],
+    ("Keldal", "ampersand", True): [(545, 234, 3, 15)],
+    ("Keldal", "G", True): [(674, 347, 20, 3), (674, 357, 20, 13), (388, 357, -14, 13), (388, 253, -14, 0), (401, 253, -8, 0)],
+    ("Keldom", "G", True): [(1503, 570, 36, 0), (1503, 630, 36, None), (1101, 630, -30, None), (1101, 570, -30, 0)],
+}  # fmt: skip
+BY_HAND |= {
+    (f, f"{n}.tnum", h): v for (f, n, h), v in BY_HAND.items() if n in ("two", "four", "five")
+}
+BY_HAND |= {
+    (f, f"{n}.tab", h): v for (f, n, h), v in BY_HAND.items() if n in ("two", "four", "five")
+}
+BY_HAND |= {("Keldom", "G.jewel", True): BY_HAND["Keldom", "G", True]}
+BY_HAND |= {("Keldom", "G.crown", True): BY_HAND["Keldom", "G", True]}
 
 COMMA = re.compile(r"(comma|semicolon|quote(left|right|dblleft|dblright|singlbase|dblbase))(\.|$)")
 WORDS = {"joinTHE", "joinOF", "joinAND", "joinOF_THE", "joinFROM"}
@@ -172,6 +205,22 @@ def wave(c, scale):
     """The wave of a tilde, low and wide, or a mark above a letter."""
     w, h = np.ptp(flat(c), axis=0)
     return h < 260 * scale and (w > 1.6 * h or flat(c)[:, 1].min() > 540 * scale)
+
+
+def broader(c, change):
+    """A slash gets broader along its whole length, with its flares, and keeps its height."""
+    p = flat(c)
+    y = p[:, 1]
+    lo, hi = y.min(), y.max()
+    ends = [p[y < lo + 0.1 * (hi - lo)].mean(0), p[y > hi - 0.1 * (hi - lo)].mean(0)]
+    lean = (ends[1][0] - ends[0][0]) / (ends[1][1] - ends[0][1])
+    out = []
+    for s in c:
+        x = ends[0][0] + (s[:, 1] - ends[0][1]) * lean
+        out.append(
+            np.stack([(x + (s[:, 0] - x) * (1 + 0.8 * change.up)) * change.wide, s[:, 1]], 1)
+        )
+    return out
 
 
 def swollen(c, change, scale, share=0.55):
@@ -261,6 +310,9 @@ def drawn(job):
     if name == "asterisk":
         cs = [swollen(c, change, family.scale, 0.3) for c in contours]
         return [[s + (side, 0) for s in c] for c in cs], advance * change.wide + 2 * side
+    if name.split(".")[0] in ("slash", "fraction", "backslash"):
+        cs = [broader(c, change) for c in contours]
+        return [[s + (side, 0) for s in c] for c in cs], advance * change.wide + 2 * side
     if COMMA.match(name):
         cs = [swollen(c, change, family.scale, 0.75) for c in contours]
         return [[s + (side, 0) for s in c] for c in cs], advance * change.wide + 2 * side
@@ -291,6 +343,7 @@ def drawn(job):
         family.scale,
         quiet,
         ring and [c for c, k in zip(ring, inlay(name, ring, family.scale)) if not k],
+        BY_HAND.get((family.name, name.replace(".plain", ""), change.up > 0), ()),
     )
     done = dict(zip(rest, done)) | wavy
     cs = [done[i] if i in done else swollen(c, change, family.scale) for i, c in enumerate(cs)]
