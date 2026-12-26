@@ -40,3 +40,21 @@ class Release(unittest.TestCase):
                 for p in folder.glob("*." + ext)
             }
             self.assertEqual(files, names)
+
+    def test_block_families(self):
+        styles = ["Thin", "ExtraLight", "Light", "Regular", "Black"]
+        self.assertTrue(Path("sources/blocks/build.py").is_file())
+        for family in ["Kelblok", "Kelblop"]:
+            folder = Path("ofl") / family.lower()
+            metadata = (folder / "METADATA.pb").read_text()
+            self.assertIn('designer: "Kelly Dornhaus"', metadata)
+            names = {f"{family}[wght].{ext}" for ext in ("ttf", "woff2")}
+            for style in styles:
+                self.assertIn(f"{family}-{style}.ttf", metadata)
+                names |= {f"{family}-{style}.{ext}" for ext in ("otf", "ttf", "woff2")}
+            files = {
+                p.name
+                for ext in ("otf", "ttf", "woff2")
+                for p in folder.glob("*." + ext)
+            }
+            self.assertEqual(files, names)

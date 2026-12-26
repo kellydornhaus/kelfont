@@ -104,6 +104,7 @@ def load(family):
         (HERE / f"{n}.py").read_bytes()
         for n in ("weights", "tuning", "source", "letters")
     )
+    text += pickle.dumps(glyphs)
     kept = KEPT / f"{family}-{hashlib.sha256(text).hexdigest()[:16]}"
     if kept.exists():
         out = pickle.loads(kept.read_bytes())

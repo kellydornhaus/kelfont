@@ -9,7 +9,6 @@ uni0326
 uni0328
 Atilde
 Aring
-Ccedilla
 Ntilde
 Otilde
 atilde
@@ -26,7 +25,6 @@ uni0102
 uni0103
 uni0104
 uni0105
-uni0106
 uni010A
 uni010B
 uni010C
