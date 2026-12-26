@@ -264,28 +264,30 @@ def pill(points, thick, hole=False):
     return corner([*go, (*tip1, ways[-1] + 90), *come, (*tip0, ways[0] - 90)], hole)
 
 
-def drop(contours, x, a, long, span):
+def drop(contours, x, a, long, span, narrow):
     """A drip under (x, the floor there): a flowing neck and a round end."""
     y = floor(contours, x)
     l, r = (floor(contours, k) for k in span)
     l, r = (y if v is None or abs(v - y) > 2.2 * a else v for v in (l, r))
     b = a * 1.3
-    narrow = span[1] - span[0] < 6.6 * a
     neck = y - long * (0.62 if narrow else 0.45)
-    k = 74 if narrow else 12  # a slim foot flows into its drip
-    return corner(
-        [
-            (span[0], l + 1, 90, -k), (x - a, neck, -90), (x - b, y - long, -90),
-            (x, y - long - b, 0), (x + b, y - long, 90), (x + a, neck, 90),
-            (span[1], r + 1, k, 90), (span[1], r + a, 90, 180), (span[0], l + a, 180, -90),
-        ]
-    )  # fmt: skip
+    low = [(x - b, y - long, -90), (x, y - long - b, 0), (x + b, y - long, 90)]
+    top = [(span[1], r + a, 90, 180), (span[0], l + a, 180, -90)]
+    if narrow:  # a slim foot rounds off and flows into its drip
+        h0, h1 = x - span[0], span[1] - x
+        d = min(0.3 * long, 0.75 * min(h0, h1))
+        go = [(span[0], l + 1, -90), (x - h0 * 0.62, l - d, -38), (x - a, neck, -90)]
+        come = [(x + a, neck, 90), (x + h1 * 0.62, r - d, 38), (span[1], r + 1, 90)]
+        return corner([*go, *low, *come, *top])
+    go = [(span[0], l + 1, 90, -12), (x - a, neck, -90)]
+    come = [(x + a, neck, 90), (span[1], r + 1, 12, 90)]
+    return corner([*go, *low, *come, *top])
 
 
 def floor(contours, x):
     """The lowest ink above a spot on the baseline."""
     turned = [[s[:, ::-1] for s in c] for c in contours]
-    ys = sorted(crossings(turned, x))
+    ys = sorted(crossings(turned, x + 0.37))
     return ys[0] if ys else None
 
 
@@ -317,7 +319,7 @@ def tongues(g, want, a, long, heights=(46, 60, 34, 76, 20)):
             if narrow:
                 x, span = (lo + hi) / 2, (lo + 3, hi - 3)
             thick_ = a[w] * (1 if narrow else 0.7 + 0.42 * size)
-            out[w][0].append(drop(g[w][0], x, thick_, long[w] * size, span))
+            out[w][0].append(drop(g[w][0], x, thick_, long[w] * size, span, narrow))
     return Glyph(out)
 
 
@@ -325,10 +327,22 @@ def pairs(xs):
     return list(zip(xs[::2], xs[1::2]))
 
 
+# How long the line is, whether a top edge will do, how high up it must be.
+TRIES = [
+    (1, False, 0.6),
+    (0.7, False, 0.6),
+    (0.45, False, 0.6),
+    (1, True, 0.6),
+    (0.6, True, 0.6),
+]
+TRIES += [(1, False, 0.3), (0.6, False, 0.3), (0.4, True, 0.3), (0.3, True, 0.2)]
+TRIES += [(0.45, False, 0.1), (0.3, False, 0.1), (0.2, False, 0.1)]
+
+
 def shine(g, inset_, thick, long, dot):
     """A bright line and a dot along the upper left edge, inside the letter."""
     _, y0, _, y1 = g.box(400)
-    for share, top in ((1, False), (0.7, False), (1, True), (0.45, False), (0.6, True)):
+    for share, top, high in TRIES:
         best = None
         for ci, c in enumerate(g[400][0]):
             if W.area(c) < 0:
@@ -336,9 +350,9 @@ def shine(g, inset_, thick, long, dot):
             for i, s in enumerate(c):
                 if np.hypot(*(s[-1] - s[0])) < 40:
                     continue
-                for t in (0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95):
+                for t in np.arange(0.05, 1, 0.06):
                     p, _, n, _ = edge(g, ci, i, t)[400]
-                    if p[1] < y0 + 0.5 * (y1 - y0):
+                    if p[1] < y0 + high * (y1 - y0):
                         continue
                     if n[1] > 0.35 or n[0] < (-0.25 if top else 0.35):
                         continue
@@ -347,7 +361,7 @@ def shine(g, inset_, thick, long, dot):
                         and not top
                     ):
                         continue
-                    score = p[1] - 0.75 * p[0]
+                    score = p[1] - 1.2 * p[0]
                     if best is not None and score <= best[0]:
                         continue
                     path = {
