@@ -1,18 +1,20 @@
 """python -m unittest test_blocks (build the fonts first)"""
 
+import os
 import unittest
 from functools import cache
 from pathlib import Path
 
-import kerning
 import numpy as np
 import pathops
-from build import ROOT, STYLES
 from fontTools.pens.basePen import decomposeQuadraticSegment
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 from PIL import Image, ImageDraw, ImageFilter
+
+import kerning
+from build import ROOT, STYLES
 
 HERE = Path(__file__).parent
 FAMILIES = ("Kelblok", "Kelblop")
@@ -52,6 +54,10 @@ def lines(f, name):
         elif kind == "curveTo":
             out[-1] += bezier([out[-1][-1], *pts])
         elif kind == "qCurveTo":
+            if pts[-1] is None:  # a round loop without a point on the line
+                a, b = np.array(pts[-2]), np.array(pts[0])
+                pts = [*pts[:-1], tuple((a + b) / 2)]
+                out.append([pts[-1]])
             for a, b in decomposeQuadraticSegment(pts):
                 out[-1] += bezier([out[-1][-1], a, b])
     return [np.array(c, float) for c in out]
@@ -106,6 +112,24 @@ class Blocks(unittest.TestCase):
                     a = picture(old, n)
                     self.assertLess(difference(a, picture(new, code[c])), 3)
                     self.assertLess(difference(a, picture(web, code[c])), 3)
+
+    def test_copied_shapes_are_gone(self):
+        """The signs that were not our own: run with FIRST=folder of 1.0 files."""
+        folder = os.environ.get("FIRST")
+        if not folder:
+            self.skipTest("needs the first published files")
+        for family in FAMILIES:
+            old = TTFont(Path(folder) / f"{family}-Regular.ttf")
+            for end in ("-Regular.otf", "-Regular.ttf"):
+                new = font(family, end)
+                code = new.getBestCmap()
+                for c, n in old.getBestCmap().items():
+                    if n not in AGAIN[family] and c not in (0xD8, 0xF8):
+                        continue
+                    with self.subTest(family=family, file=end, code=hex(c)):
+                        self.assertNotIn(".donor", code[c])
+                        d = difference(picture(old, n), picture(new, code[c]))
+                        self.assertGreater(d, 2000)
 
     def test_first_kerning_stays(self):
         for family in FAMILIES:

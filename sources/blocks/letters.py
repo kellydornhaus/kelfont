@@ -6,6 +6,7 @@ from multiprocessing import Pool
 from pathlib import Path
 
 import numpy as np
+
 import source
 import tuning
 import weights as W
@@ -30,6 +31,20 @@ SIDEWAYS = {
 }
 FIXED = {"percent", "perthousand"}  # these are full already
 HALF = {"numbersign"}
+
+# Room added across the counters of the heaviest weight: from, to, how much.
+OPEN = {"Kelblok": {"g": (180, 330, 26), "ampersand": (255, 385, 26)}}
+
+
+def opened(contours, wide, band):
+    lo, hi, more = band
+
+    def move(s):
+        return s + np.stack(
+            [np.clip((s[:, 0] - lo) / (hi - lo), 0, 1) * more, 0 * s[:, 0]], 1
+        )
+
+    return [[move(s) for s in c] for c in contours], wide + more
 
 
 def shrink(contours, k):
@@ -58,7 +73,10 @@ def one(job):
         k = np.array([0.4 if name in HALF else 1, 0])
         old = W.reweigh(contours, W.MASTERS[400], strokes)
         new = [[a + (b - a) * k for a, b in zip(c, d)] for c, d in zip(old, new)]
-    return W.fit(contours, new, wide, W.MASTERS[w])
+    new, wide = W.fit(contours, new, wide, W.MASTERS[w])
+    if w == 900 and name in OPEN.get(family, {}):
+        return opened(new, wide, OPEN[family][name])
+    return new, wide
 
 
 def load(family):

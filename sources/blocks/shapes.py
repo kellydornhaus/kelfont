@@ -1,0 +1,415 @@
+"""Cuts, cracks, grooves and drops that keep every weight on the same points."""
+
+import math
+from itertools import pairwise
+
+import numpy as np
+
+import weights as W
+from kit import Glyph, crossings
+from signs import corner
+
+
+def bend(s, t):
+    """A piece split in two at t."""
+    if len(s) == 2:
+        m = s[0] + (s[1] - s[0]) * t
+        return np.array([s[0], m]), np.array([m, s[1]])
+    a, b, c, d = s
+    ab, bc, cd = a + (b - a) * t, b + (c - b) * t, c + (d - c) * t
+    abc, bcd = ab + (bc - ab) * t, bc + (cd - bc) * t
+    m = abc + (bcd - abc) * t
+    return np.array([a, ab, abc, m]), np.array([m, bcd, cd, d])
+
+
+def point(s, t):
+    return bend(s, t)[0][-1]
+
+
+def meeting(s, spot, normal):
+    """Where a piece passes a line: [(t, going in)]."""
+    d = (s - spot) @ normal
+    if len(s) == 2:
+        roots = [d[0] / (d[0] - d[1])] if d[0] * d[1] < 0 else []
+        slope = lambda t: d[1] - d[0]
+    else:
+        a, b, c, e = d
+        poly = [e - 3 * c + 3 * b - a, 3 * (c - 2 * b + a), 3 * (b - a), a]
+        roots = [
+            r.real for r in np.roots(poly) if abs(r.imag) < 1e-9 and 0 < r.real < 1
+        ]
+        slope = lambda t: 3 * poly[0] * t * t + 2 * poly[1] * t + poly[2]
+    return sorted((t, slope(t) > 0) for t in roots)
+
+
+def keep(contours, spot, normal):
+    """The part on the side of a line that its normal points to, and its plan."""
+    spot, normal = np.array(spot, float), np.array(normal, float)
+    along = np.array([normal[1], -normal[0]])
+    out, hits, whole = [], [], []
+    for ci, c in enumerate(contours):
+        mine = [
+            (i, t, into)
+            for i, s in enumerate(c)
+            for t, into in meeting(s, spot, normal)
+        ]
+        if not mine:
+            if (c[0][0] - spot) @ normal > 0:
+                whole.append(ci)
+                out.append(c)
+            continue
+        for k, (i, t, into) in enumerate(mine):
+            hits.append((point(c[i], t) @ along, ci, i, t, into, k, len(mine)))
+    hits.sort(key=lambda h: h[0])
+    plan = (tuple(whole), tuple((h[1], h[2], h[4]) for h in hits))
+    if len(hits) % 2:
+        return None, plan
+    mate = {}
+    for a, b in zip(hits[::2], hits[1::2]):
+        if a[4] == b[4]:
+            return None, plan
+        mate[a[1], a[5]], mate[b[1], b[5]] = b, a
+    by = {(h[1], h[5]): h for h in hits}
+    left = [h for h in hits if h[4]]
+    seen = set()
+    for first in left:
+        if (first[1], first[5]) in seen:
+            continue
+        now, new = first, []
+        while (now[1], now[5]) not in seen:
+            seen.add((now[1], now[5]))
+            _, ci, i, t, _, k, n = now
+            end = by[ci, (k + 1) % n]
+            c = contours[ci]
+            j, u = end[2], end[3]
+            if j == i and u > t:
+                piece = bend(bend(c[i], t)[1], (u - t) / (1 - t))[0]
+                new.append(piece)
+            else:
+                new.append(bend(c[i], t)[1])
+                q = (i + 1) % len(c)
+                while q != j:
+                    new.append(c[q])
+                    q = (q + 1) % len(c)
+                new.append(bend(c[j], u)[0])
+            now = mate[end[1], end[5]]
+            new.append(np.array([new[-1][-1], point(contours[now[1]][now[2]], now[3])]))
+        out.append(new)
+    return out, plan
+
+
+def half(g, line):
+    """keep() in every weight, or None when the weights do not agree."""
+    done = {w: keep(g[w][0], *line[w]) for w in g}
+    plans = {plan for _, plan in done.values()}
+    if len(plans) != 1 or any(cs is None for cs, _ in done.values()):
+        return None
+    return Glyph({w: (cs, g[w][1]) for w, (cs, _) in done.items()})
+
+
+def levels(g):
+    """Heights to stay clear of when cutting across."""
+    return [np.unique(np.round([s[0][1] for c in g[w][0] for s in c])) for w in g]
+
+
+def ink(g, y):
+    return sum(q - p for p, q in pairs(g.edges(400, y)))
+
+
+def parted(g, at, gap, a):
+    """What is below and above one cut; at = its height in every weight."""
+    up = np.array([-math.sin(a), math.cos(a)])
+    x = g.middle(400)[0]
+    low = half(g, {w: ((x, at[w] - gap[w] / 2), -up) for w in gap})
+    top = low and half(g, {w: ((x, at[w] + gap[w] / 2), up) for w in gap})
+    return (low, top) if low and top and thick(low) and thick(top) else None
+
+
+def stacked(g, cuts, gap, slip, tilt):
+    """A letter as stones laid on each other, each a little to one side."""
+    pieces, rest = [], g
+    for k, at in enumerate(cuts):
+        low, rest = parted(rest, at, gap, math.radians(tilt * (-1) ** k))
+        pieces.append(low)
+    pieces.append(rest)
+    moved = [
+        p.shift({w: v * (-1) ** k for w, v in slip.items()})
+        for k, p in enumerate(pieces)
+    ]
+    return moved[0].plus(*moved[1:])
+
+
+def thick(g):
+    """No slivers: every loop has some height in every weight."""
+    for w in g:
+        for c in g[w][0]:
+            lo, hi = W.box([c])
+            if min(hi[1] - lo[1], hi[0] - lo[0]) < 34:
+                return False
+    return True
+
+
+# --- edges and depth ---------------------------------------------------------
+
+
+def depth(contours, p, n):
+    """How far the ink goes from an edge point along a direction."""
+    n = np.array(n, float)
+    best = 1e9
+    for c in contours:
+        q = W.flat(c) - p
+        a = q @ n
+        b = q[:, 0] * n[1] - q[:, 1] * n[0]
+        a2, b2 = np.roll(a, -1), np.roll(b, -1)
+        hit = b * b2 < 0
+        far = a[hit] + (a2[hit] - a[hit]) * b[hit] / (b[hit] - b2[hit])
+        far = far[far > 2]
+        if len(far):
+            best = min(best, far.min())
+    return best
+
+
+def edge(g, ci, i, t):
+    """{weight: (point, way, inward, depth)} on a straight or curved piece."""
+    out = {}
+    for w in g:
+        s = g[w][0][ci][i]
+        a, b = bend(s, t)
+        p = a[-1]
+        u = W.unit((b[1] - b[0]) if np.hypot(*(b[1] - b[0])) > 0.01 else b[-1] - b[0])
+        n = np.array([-u[1], u[0]])
+        out[w] = p, u, n, depth(g[w][0], p + n * 0.5, n)
+    return out
+
+
+def crack(g, ci, i, t, wide, reach=0.8, way=1):
+    """Break an edge open: a jagged line that narrows into the stone."""
+    path = [(0.0, 0.0, 1.0), (0.36, 0.5, 0.74), (0.5, 0.28, 0.6), (0.92, 0.92, 0)]
+    out = Glyph()
+    for w, (p, u, n, d) in edge(g, ci, i, t).items():
+        s = g[w][0][ci][i]
+        long = np.hypot(*(s[1] - s[0]))
+        d = min(d, 330)
+        size = min(d, 170)
+        mid = [p + n * d * reach * a + u * way * size * b for a, b, _ in path]
+        for m in mid[1:]:
+            if room(g[w][0], m) < wide[w] * 0.42:
+                return None
+        half_ = [wide[w] / 2 * k for _, _, k in path]
+        one = [m - u * h for m, h in zip(mid, half_)]
+        two = [m + u * h for m, h in zip(mid, half_)][:-1]
+        line = [s[0], *one, *two[::-1], s[1]]
+        if long * min(t, 1 - t) < wide[w] * 0.7:
+            return None
+        new = [np.array([a, b]) for a, b in pairwise(line)]
+        cs = list(g[w][0])
+        cs[ci] = [*cs[ci][:i], *new, *cs[ci][i + 1 :]]
+        out[w] = cs, g[w][1]
+    return out
+
+
+def room(contours, p):
+    """How far a point inside the ink is from any edge; 0 outside."""
+    turns, near = 0, 1e9
+    for c in contours:
+        q = W.flat(c) - p
+        n = np.roll(q, -1, 0)
+        k = q[:, 0] * n[:, 1] - q[:, 1] * n[:, 0]
+        turns += np.arctan2(k, (q * n).sum(1)).sum()
+        d = n - q
+        t = np.clip(-(q * d).sum(1) / np.maximum((d * d).sum(1), 1e-9), 0, 1)
+        near = min(near, np.hypot(*(q + d * t[:, None]).T).min())
+    return near if turns > 3 else 0
+
+
+def straight(g, least):
+    """Straight pieces that are long in every weight."""
+    for ci, c in enumerate(g[400][0]):
+        for i, s in enumerate(c):
+            if len(s) == 2 and all(
+                np.hypot(*(g[w][0][ci][i][1] - g[w][0][ci][i][0])) > least for w in g
+            ):
+                yield ci, i
+
+
+# --- drops and light ----------------------------------------------------------
+
+
+def pill(points, thick, hole=False):
+    """A stroke with round ends along a few points."""
+    from kit import angle, offset
+
+    left, right = offset(points, thick)
+    d0 = W.unit(np.array(points[0], float) - points[1])
+    d1 = W.unit(np.array(points[-1], float) - points[-2])
+    ways = []
+    for i in range(len(points)):
+        a = np.array(points[max(i - 1, 0)], float)
+        b = np.array(points[min(i + 1, len(points) - 1)], float)
+        ways.append(angle(W.unit(b - a)))
+    go = [(*p, t) for p, t in zip(right, ways)]
+    come = [(*p, t + 180) for p, t in zip(left[::-1], ways[::-1])]
+    h = thick / 2
+    tip1 = np.array(points[-1], float) + d1 * h
+    tip0 = np.array(points[0], float) + d0 * h
+    return corner([*go, (*tip1, ways[-1] + 90), *come, (*tip0, ways[0] - 90)], hole)
+
+
+def drop(contours, x, a, long, span):
+    """A drip under (x, the floor there): a flowing neck and a round end."""
+    y = floor(contours, x)
+    l, r = (floor(contours, k) for k in span)
+    l, r = (y if v is None or abs(v - y) > 2.2 * a else v for v in (l, r))
+    b = a * 1.3
+    neck = y - long * 0.45
+    return corner(
+        [
+            (span[0], l + 1, 90, -12), (x - a, neck, -90), (x - b, y - long, -90),
+            (x, y - long - b, 0), (x + b, y - long, 90), (x + a, neck, 90),
+            (span[1], r + 1, 12, 90), (span[1], r + a, 90, 180), (span[0], l + a, 180, -90),
+        ]
+    )  # fmt: skip
+
+
+def floor(contours, x):
+    """The lowest ink above a spot on the baseline."""
+    turned = [[s[:, ::-1] for s in c] for c in contours]
+    ys = sorted(crossings(turned, x))
+    return ys[0] if ys else None
+
+
+def tongues(g, want, a, long, heights=(46, 60, 34, 76, 20)):
+    """Drips under a letter; want(number of feet) = [(foot, share, length)]."""
+    feet = {}
+    for up in heights:
+        for w in g:
+            runs = pairs(g.edges(w, g.box(w)[1] + up))
+            feet[w] = [r for r in runs if r[1] - r[0] > a[w] * 2.1]
+        if len({len(f) for f in feet.values()}) == 1 and feet[400]:
+            break
+    n = min(len(f) for f in feet.values())
+    if not n:
+        return None
+    for w, f in feet.items():
+        feet[w] = sorted(sorted(f, key=lambda r: r[0] - r[1])[:n])
+    out = {w: (list(cs), wide) for w, (cs, wide) in g.items()}
+    slim = [min((feet[w][k][1] - feet[w][k][0]) / a[w] for w in g) for k in range(n)]
+    for foot, share, size in want(
+        n, min((q - p) / a[w] for w in g for p, q in feet[w])
+    ):
+        narrow = slim[foot] < 6.4
+        for w in g:
+            lo, hi = feet[w][foot]
+            edge_ = min(1.8 * a[w], (hi - lo) / 2)
+            x = lo + edge_ + (hi - lo - 2 * edge_) * share
+            span = x - 1.75 * a[w], x + 1.75 * a[w]
+            if narrow:
+                x, span = (lo + hi) / 2, (lo + 3, hi - 3)
+            out[w][0].append(drop(g[w][0], x, a[w], long[w] * size, span))
+    return Glyph(out)
+
+
+def pairs(xs):
+    return list(zip(xs[::2], xs[1::2]))
+
+
+def shine(g, inset_, thick, long, dot):
+    """A bright line and a dot along the upper left edge, inside the letter."""
+    best = None
+    for ci, c in enumerate(g[400][0]):
+        if W.area(c) < 0:
+            continue
+        for i, s in enumerate(c):
+            size = np.hypot(*(s[-1] - s[0]))
+            if size < 60:
+                continue
+            for t in (0.12, 0.25, 0.4, 0.55, 0.7, 0.85):
+                e = edge(g, ci, i, t)
+                p, _, n, _ = e[400]
+                if n[0] < 0.3 or n[1] > 0.35:
+                    continue
+                score = p[1] - 0.75 * p[0] - 60 * max(0, n[1])
+                if best is not None and score <= best[0]:
+                    continue
+                path = {
+                    w: follow(g, w, ci, i, t, inset_[w], thick[w], long[w], dot[w])
+                    for w in g
+                }
+                if all(path.values()):
+                    best = score, path
+    if best is None:
+        return None
+    return Glyph({w: (g[w][0] + best[1][w], g[w][1]) for w in g})
+
+
+def follow(g, w, ci, i, t, deep, thick, long, dot):
+    """The bright line in one weight, or nothing when the ink is too narrow."""
+    c = g[w][0][ci]
+    p = W.flat(c)
+    at = point(c[i], t)
+    k = int(np.argmin(np.hypot(*(p - at).T)))
+    walk, dist = [at], [0.0]
+    for q in np.concatenate([p[k + 1 :], p[: k + 1]]):
+        step = np.hypot(*(q - walk[-1]))
+        if step < 0.5:
+            continue
+        walk.append(q)
+        dist.append(dist[-1] + step)
+        if dist[-1] > long + dot * 4 + 40:
+            break
+    walk, dist = np.array(walk), np.array(dist)
+    spot = lambda d: np.array(
+        [np.interp(d, dist, walk[:, 0]), np.interp(d, dist, walk[:, 1])]
+    )
+
+    def inner(d):
+        u = W.unit(spot(d + 9) - spot(max(d - 9, 0)))
+        n = np.array([-u[1], u[0]])
+        return spot(d) + n * deep, depth(g[w][0], spot(d) + n * 0.5, n)
+
+    marks = [inner(long * k) for k in (0.0, 0.33, 0.66, 1.0)]
+    far = inner(long + thick / 2 + dot * 1.5)
+    need = deep + thick * 1.1
+    if any(d < need for _, d in [*marks, far]):
+        return None
+    if any(room(g[w][0], m) < deep * 0.8 for m, _ in [*marks, far]):
+        return None  # too near to an end of the stroke
+    line = [m for m, _ in marks]
+    turn = W.unit(line[1] - line[0]) @ W.unit(line[3] - line[2])
+    if turn < 0.35:
+        return None
+    x, y = far[0]
+    r = dot / 2
+    return [
+        pill(line, thick, True),
+        corner([(x + r, y, 90), (x, y + r, 180), (x - r, y, -90), (x, y - r, 0)], True),
+    ]
+
+
+def lean(g, a, b, c, d):
+    """Lean the four sides of a letter a little: a different cut of the same."""
+    out = Glyph()
+    for w in g:
+        x0, y0, x1, y1 = g.box(w)
+        W_, H = max(x1 - x0, 1), y1 - y0
+
+        def move(p, x0=x0, y0=y0, W_=W_, H=H):
+            u, v = (p[:, 0] - x0) / W_, (p[:, 1] - y0) / H
+            left, right = a + (b - a) * v, c + (d - c) * v
+            dy = (u - 0.5) * (b + c - a - d) * 0.35 * (v - 0.4)
+            return p + np.stack([left * (1 - u) + right * u, dy], 1)
+
+        out[w] = [[move(s) for s in k] for k in g[w][0]], g[w][1]
+    return out
+
+
+def turned(g):
+    """The letter upside down on the same line and in the same width."""
+    out = Glyph()
+    for w in g:
+        x0, y0, x1, y1 = g.box(w)
+        out[w] = (
+            [[np.array([x0 + x1, y0 + y1]) - s for s in c] for c in g[w][0]],
+            g[w][1],
+        )
+    return out

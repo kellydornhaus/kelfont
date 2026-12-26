@@ -4,10 +4,6 @@ import sys
 from io import BytesIO
 from pathlib import Path
 
-import family
-import kerning
-import source
-from accents import BELOW, MARKS
 from fontTools.cu2qu import curves_to_quadratic
 from fontTools.designspaceLib import (
     AxisDescriptor,
@@ -23,6 +19,11 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont, newTable
 from fontTools.ttLib.removeOverlaps import removeOverlaps
 from fontTools.varLib import build as merge
+
+import family
+import kerning
+import source
+from accents import BELOW, MARKS
 from kit import WEIGHTS
 
 HERE = Path(__file__).parent

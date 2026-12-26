@@ -8,6 +8,7 @@ what it is at 400.
 from collections import defaultdict
 
 import numpy as np
+
 from kit import WEIGHTS, crossings
 
 ROWS = np.arange(-190, 760, 10) + 0.5
@@ -113,11 +114,14 @@ def measure(fam, kept, extra=()):
             want = white(side[400][a], side[400][b], zone)(now) - base
             row = {400: now}
             for w in (100, 900):
+                # a thin 1 stands alone more than the others: bring it closer
+                closer = 14 if w == 100 and a == "one" and b in figures else 0
                 x, y = side[w][a], side[w][b]
                 level = white(side[w][ref], side[w][ref], zone)(0)
                 k = solve(white(x, y, zone), want + level)
                 # stay near the change that the weight itself asks for
                 k = now + np.clip(k - now, -70 if w == 100 else -24, 34)
+                k -= closer
                 k = max(k, LEAST[w] - closest(x, y)) if closest(x, y) < 400 else k
                 row[w] = 0 if abs(k) < 5 else int(round(k / 2) * 2)
             if any(row.values()):

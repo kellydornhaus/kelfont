@@ -7,6 +7,7 @@ order of points, so the masters always fit together.
 import math
 
 import numpy as np
+
 import weights as W
 
 WEIGHTS = (100, 400, 900)
