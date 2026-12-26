@@ -1,9 +1,15 @@
 """Keldom and Keldal: features, weights, codes and joined letters in the released files."""
 
+import json
+import sys
 import unittest
 from pathlib import Path
 
 from fontTools.ttLib import TTFont
+
+sys.path.insert(0, "sources/shared")
+from released import SUMS, sums
+from sound import faults
 
 WEIGHTS = {
     "Keldom": {
@@ -90,6 +96,29 @@ class Royal(unittest.TestCase):
                 self.assertEqual(
                     [i.coordinates["wght"] for i in font["fvar"].instances], have
                 )
+
+    def test_first_release_is_kept(self):
+        for name, known in json.loads(SUMS.read_text()).items():
+            file = Path("ofl") / name.split("-")[0].lower() / name
+            self.assertEqual(sums(file, known["order"], known["characters"]), known)
+
+    def test_clean_between_the_weights(self):
+        """No contour turns round, meets another or visibly crosses itself."""
+        for family, weights in WEIGHTS.items():
+            between = [min(weights.values()) + 50, 650, 800, max(weights.values())]
+            for style in ("Display", "Text"):
+                font = TTFont(
+                    Path("ofl") / family.lower() / f"{family}-{style}[wght].ttf"
+                )
+                size = font["head"].unitsPerEm / 1000
+                for w in between:
+                    found = faults(
+                        font.getGlyphSet(),
+                        font.getGlyphSet(location={"wght": w}),
+                        font.getGlyphOrder(),
+                        size,
+                    )
+                    self.assertEqual([f for f in found if "corner" not in f[1]], [])
 
 
 if __name__ == "__main__":

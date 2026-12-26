@@ -8,8 +8,8 @@ Font families by Kelly Dornhaus Games LLC, licensed under the [SIL Open Font Lic
 - **Kelfi** — Wide, smooth and very readable science fiction letters, in six weights. [Build every file](sources/kelfi/README.md)
 - **Kelblok** — A bold, geometric display typeface with a blocky structure and subtly rounded corners
 - **Kelblop** — A bold, geometric display typeface with rounded forms and a friendly character
-- **Keldom** — Broad capitals with a band of jewels. [Build Display and Text](sources/keldom/README.md)
-- **Keldal** — Tall capitals with pointed windows. [Build Display and Text](sources/keldal/README.md)
+- **Keldom** — Broad capitals with a band of jewels, for display and text, in six weights each. [Build every file](sources/keldom/README.md)
+- **Keldal** — Tall capitals with pointed windows, for display and text, in five weights each. [Build every file](sources/keldal/README.md)
 
 ## Repository Structure
 
