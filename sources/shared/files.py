@@ -230,8 +230,6 @@ BY_HAND = {
     ("Keldom", "hbar", True): [(80, 864, None, 6), (90, 770, None, -8), (162, 842, None, 10), (62, 841, None, 6), (72, 770, None, -8), (145, 821, None, 8)],
     ("Keldom", "quotesingle", True): [(80, 1295, -22, None), (248, 1295, 22, None)],
     ("Keldom", "paragraph", True): [(1210, 1284, 24, None), (1210, 1248, 28, None), (1210, 1400, 26, 0)],
-    ("Keldom", "germandbls", True): [(x, y, -12, None) for x in (386, 414) for y in (0, 36, 54)] + [(x, y, 22, None) for x, y in ((439, 245), (403, 245), (410, -2), (479, 245), (429, 245), (436, -2))] + [(451, 35, 24, None), (477, 35, 22, None)],
-    ("Keldom", "Germandbls", True): [(496, y, -8, None) for y in (0, 40, 60)] + [(x, y, 18, None) for x, y in ((533, 1), (531, 1), (589, 51), (587, 51))],
     ("Keldom", "R.sword", True): [(655, 560, 35, None), (696, 567, 35, -27), (736, 560, 35, -27)],
     ("Keldom", "b", True): [(870, 558, 60, 8)],
     ("Keldom", "K", True): [(486, 623, 46, 110), (559, 1340, 46, None), (488, 597, 46, 110), (488, 990, 46, 0), (558, 1360, 46, None), (558, 1400, 46, 0)],
@@ -270,6 +268,54 @@ SHIFT = {
     "Keldom": {"two": 52, "four": 10, "five": 52, "seven": 74, "eight": 12},
     "Keldal": {"two": 12, "four": 0, "five": 13, "seven": 13, "eight": 4},
 }
+
+
+# Points of the heaviest weight that are drawn anew: where a point was, where it goes
+REDRAWN = {
+    ("Keldom", "sterling"): {
+        (697, 674): (834, 689), (694, 745): (834, 755), (694, 815): (834, 820), (694, 887): (834, 887),
+        (694, 890): (834, 890), (694, 893): (834, 893), (694, 896): (834, 896), (694, 921): (834, 922),
+        (693, 946): (834, 947), (692, 971): (834, 973), (690, 1028): (834, 1027), (688, 1086): (834, 1083),
+        (697, 1142): (839, 1137), (702, 1181): (842.5, 1173), (714, 1222): (847, 1212), (736, 1255): (859, 1241),
+        (733, 674): (834, 689), (698, 558): (834, 543), (733, 558): (834, 543), (698, 518): (834, 507),
+        (696, 479): (834, 472), (695, 439): (834, 436), (694, 431): (834, 429), (694, 423): (834, 421),
+        (694, 415): (834, 414), (1178, 1034): (1323, 1038), (1141, 1155): (1282, 1162), (1119, 1212): (1263, 1221),
+    },
+    ("Keldom", "germandbls"): {
+        (386, 36): (456, 43), (386, 0): (456, 0), (332, 8): (402, 7), (367, 74): (440, 80), (354, 145): (430, 149),
+        (354, 290): (430, 290), (354, 612): (430, 612), (354, 802): (430, 801), (403, 245): (498, 245),
+        (410, -2): (508, -2), (451, 35): (553, 31), (514, -4): (614, -3), (439, 245): (538, 245), (455, 138): (554, 145),
+        (414, 54): (486, 65), (414, 0): (486, 0), (358, 8): (430, 7), (394, 92): (468, 101), (380, 145): (458, 152),
+        (380, 290): (458, 290), (380, 612): (458, 612), (380, 784): (458, 783), (429, 245): (526, 245),
+        (436, -2): (536, -2), (477, 35): (579, 31), (535, -4): (634, -4), (479, 245): (580, 245), (481, 158): (582, 167),
+    },
+    ("Keldom", "Germandbls"): {
+        (496, 0): (586, 0), (496, 40): (586, 48), (425, 11): (510, 11), (473, 93): (563, 100), (456, 205): (553, 209),
+        (456, 410): (553, 410), (456, 840): (553, 840), (456, 1111): (553, 1110),
+        (496, 60): (584, 72), (426, 11): (510, 11), (471, 113): (558, 123), (454, 205): (549, 212),
+        (454, 410): (549, 410), (454, 840): (549, 840), (454, 1091): (549, 1090),
+        (523, 336): (603, 336), (533, 1): (640, 1), (589, 51): (699, 46), (521, 336): (605, 336), (531, 1): (642, 1),
+        (587, 51): (699, 46),
+    },
+    ("Keldom", "oslash"): {
+        (812, 857): (874, 850), (760, 910): (826, 899), (328, 314): (432, 361), (306, 405): (420, 437),
+        (426, 163): (542, 170), (478, 110): (590, 121), (910, 706): (984, 659), (932, 615): (996, 583),
+    },
+}  # fmt: skip
+
+
+def redrawn(family, name, contours, done):
+    """Put the points of a letter that no rule draws well where the eye wants them."""
+    spots = REDRAWN.get((family, name.replace(".plain", "")), {})
+    if not spots:
+        return done
+    return [
+        [
+            np.array([spots.get((round(p[0]), round(p[1])), q) for p, q in zip(s, t)], float)
+            for s, t in zip(c, d)
+        ]
+        for c, d in zip(contours, done)
+    ]
 
 
 def by_hand(family, name, heavy):
@@ -604,14 +650,14 @@ def drawn(job):
     cs = apart(name, cs, family, change)
     if family.name == "Keldom" and name in ("dagger", "daggerdbl"):
         cs = facing(contours, cs, change.wide)
-    if family.name == "Keldal" and name in ("Aring", "aring") and change.up > 0:
+    if family.name == "Keldal" and name in ("Aring", "aring"):
         # the ring keeps its hole and stays clear of the letter
         top = max(flat(c)[:, 1].min() for c in contours) - 60
-        up = np.array([0, 14 * change.up])
+        up = np.array([0, 14 * max(change.up, 0)])
         for k, c in enumerate(contours):
             if flat(c)[:, 1].min() > top:
                 mid = (flat(cs[k]).min(0) + flat(cs[k]).max(0)) / 2
-                grow = 1.15 if area(c) < 0 else 1
+                grow = 1 if area(c) > 0 else 1.15 if change.up > 0 else 0.93
                 cs[k] = [(q - mid) * grow + mid + up for q in cs[k]]
     if family.name == "Keldal" and name in ("k.tail", "R.tail") and change.up < 0:
         # the slit leaves a full strip on its right
@@ -630,7 +676,7 @@ def drawn(job):
         # the raised o keeps clear of the N, the 2 of the stroke
         boxes = [(flat(c).min(0), flat(c).max(0)) for c in contours]
         across = max(hi[0] for _, hi in boxes)
-        dx = np.array([(36 if name == "uni2116" else 14) * change.up * family.scale, 0])
+        dx = np.array([(50 if name == "uni2116" else 14) * change.up * family.scale, 0])
         advance += dx[0]
         cs = [[s + dx for s in c] if lo[0] > 0.52 * across else c for c, (lo, _) in zip(cs, boxes)]
     if name in ("R.sword", "r.sword") and change.up > 0:
@@ -647,7 +693,10 @@ def drawn(job):
         ]
     if raised(name) or name.endswith(".dnom"):
         side = side * 0.6 + max(change.up, 0) * 10 * family.scale
-    return [[s + (side, dy) for s in c] for c in cs], (advance * change.wide + 2 * side)
+    cs = [[s + (side, dy) for s in c] for c in cs]
+    if change.up > 0:
+        cs = redrawn(family.name, name, contours, cs)
+    return cs, advance * change.wide + 2 * side
 
 
 def rounded(contours, grid):
