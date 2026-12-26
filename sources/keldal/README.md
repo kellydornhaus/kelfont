@@ -17,11 +17,11 @@ Check a new build against the released one with `../shared/unchanged.py BEFORE A
 
 Use normal letter spacing. Special letters for large titles stay off until you turn them on:
 
-- `ss01` sets a rose window in C D O Q.
+- `ss01` sets a rose window in C D O Q. Use it from about 48 pixels up; below that the roses fill in.
 - `ss02` builds A H M N U W from pointed arches.
 - `ss03` gives K Q R a long tail. A letter keeps its plain leg before a sign that would touch the tail.
 - `ss04` closes the windows in Display letters and figures.
-- `dlig` joins pairs such as OO, TT, TH, HE, LL and EA, and sets catchwords such as THE and OF.
+- `dlig` joins pairs such as OO, TT, TH, LL and EA, and sets catchwords such as THE and OF.
 - `ornm` turns `123456` into ornaments.
 
 Figures: `tnum` equal widths, `zero` a slashed 0, `sups` raised, `frac` fractions such as 3/8. `case` lifts hyphens, brackets and quotes to the height of capitals. `c2sc` turns capitals into small capitals.

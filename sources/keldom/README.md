@@ -17,7 +17,7 @@ Check a new build against the released one with `../shared/unchanged.py BEFORE A
 
 Use normal letter spacing. Special letters for large titles stay off until you turn them on:
 
-- `ss01` sets a great cut jewel in C D G O Q.
+- `ss01` sets a great cut jewel in C D G O Q. Use it from about 48 pixels up; below that the jewels fill in.
 - `ss02` puts a crown on every capital without an accent.
 - `ss03` gives K Q R a sword. A letter keeps its plain leg before a sign that would touch the sword.
 - `ss04` takes the jewels out of letters and figures.
