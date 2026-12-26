@@ -297,6 +297,8 @@ REDRAWN = {
         (523, 336): (603, 336), (533, 1): (640, 1), (589, 51): (699, 46), (521, 336): (605, 336), (531, 1): (642, 1),
         (587, 51): (699, 46),
     },
+    ("Keldom", "Lslash"): {(577, 833): (701, 878), (528, 808): (701, 878)},
+    ("Keldom", "lslash"): {(425, 604): (559, 653), (414, 599): (559, 653)},
     ("Keldom", "yen"): {
         (525, 346): (550, 361), (526, 366): (550, 376), (832, 346): (994, 361), (831, 366): (994, 376),
         (524, 362): (548, 374), (524, 378): (548, 386), (829, 362): (991, 374), (829, 378): (991, 386),
@@ -558,6 +560,10 @@ def drawn(job):
         change = replace(change, stones=0.3)
     elif change.up < 0 and family.name == "Keldal":
         change = replace(change, stones=1.4)  # or the walls beside them get too thin
+    if family.name == "Keldom" and re.match(
+        r"four(superior|\.sups|\.numr|\.dnom)|(one|three)quarters?$", name
+    ):
+        change = replace(change, level=change.level * 0.3)  # the foot stays clear of the bar
     if name in ("copyright", "registered", "degree", "currency"):
         change = replace(change, wide=1)  # a circle stays a circle
     if change.up < 0 and family.name == "Keldal" and re.match(r"(uni1E9E|[Gg]ermandbls)", name):
