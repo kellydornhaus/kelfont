@@ -1,6 +1,7 @@
 """Everything that is off until asked for: sets, joined letters, numbers."""
 
 import hashlib
+import math
 import pickle
 from itertools import product
 from multiprocessing import Pool
@@ -205,9 +206,12 @@ class Special:
 
         both = [(chips(0), chips(1)), (chips(2), chips(3))]
         cuts = [dict(zip((100, 400, 900), at)) for at in stones.CUTS[n]]
-        out = shapes.stacked(
-            self.g[n], cuts, STONES, slip, SLANT.get(n, 1.5 * way), both
-        )
+        slant = SLANT.get(n, 1.5 * way)
+        if n in "Ww":  # the peak in the middle would be a loose crumb
+            a = math.radians(slant)
+            out = shapes.armed(self.g[n], cuts[0], STONES, slip, a, chips(0))
+        else:
+            out = shapes.stacked(self.g[n], cuts, STONES, slip, slant, both)
         return roomy(out, {100: 9, 400: 11, 900: 12})
 
     def shiny(self, n):
@@ -453,7 +457,7 @@ ARM = [(k, False, h) for h in (0.6, 0.5, 0.42) for k in (0.7, 0.5, 0.35, 0.2, 0.
 ARM += [(k, True, 0.6) for k in (0.7, 0.4, 0.2)]
 SHINE = {"two": TOP, "seven": TOP, "S": TOP, "X": ARM, "Y": ARM, "x": ARM}
 HOLES = {*"ABDOPQRabdegopq", "zero", "four", "six", "eight", "nine", "ampersand"}
-SLANT = {"l": 13, "four": -6}  # these need more than a level cut
+SLANT = {"l": 13, "four": -6, "c": -12}  # these need more than a level cut
 STONES = {100: 24, 400: 40, 900: 43}
 ONCE = (
     *"abdegopqsxz",

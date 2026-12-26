@@ -166,6 +166,80 @@ def stacked(g, cuts, gap, slip, tilt, chips):
     return moved[0].plus(*moved[1:])
 
 
+def nicked(contours, lines, way, chips):
+    """A cut through the two outer strokes only: the loops, and what they join.
+
+    lines are the lower and the upper edge of the cut, as spots on them.
+    """
+    way = np.array(way, float)
+    along = np.array([way[1], -way[0]])
+    marks, mate = [], {}
+    for k, spot in enumerate(lines):
+        hits = sorted(
+            (point(s, t) @ along, ci, i, t)
+            for ci, c in enumerate(contours)
+            for i, s in enumerate(c)
+            for t, _ in meeting(s, np.array(spot, float), way)
+        )
+        if len(hits) < 4 or len(hits) % 2:
+            return None, len(hits)
+        for a, b in (hits[:2], hits[-2:]):
+            a, b = (*a[1:], k), (*b[1:], k)
+            mate[a], mate[b] = b, a
+            marks += [a, b]
+    marks.sort()
+    ends = {}
+    for ci in {m[0] for m in marks}:
+        mine = [m for m in marks if m[0] == ci]
+        ends |= zip(mine, mine[1:] + mine[:1])
+    # from one edge of the cut to the other: the side of what is cut away
+    sides = {m for m, end in ends.items() if m[3] != end[3]}
+    if any(m[1] != ends[m][1] or m[2] >= ends[m][2] for m in sides):
+        return None, tuple(marks)
+    out = [c for i, c in enumerate(contours) if all(m[0] != i for m in marks)]
+    seen = set(sides)
+    for first in marks:
+        now, new, cuts = first, [], []
+        while now not in seen:
+            seen.add(now)
+            ci, i, t, _ = now
+            _, j, u, _ = end = ends[now]
+            c = contours[ci]
+            if j == i and u > t:
+                new.append(bend(bend(c[i], t)[1], (u - t) / (1 - t))[0])
+            else:
+                new.append(bend(c[i], t)[1])
+                q = (i + 1) % len(c)
+                while q != j:
+                    new.append(c[q])
+                    q = (q + 1) % len(c)
+                new.append(bend(c[j], u)[0])
+            now = mate[end]
+            cuts.append(len(new))
+            new.append(np.array([new[-1][-1], point(contours[now[0]][now[1]], now[2])]))
+        if new:
+            out.append(chipped(new, cuts, chips))
+    plan = tuple((m[0], m[1], m[3]) for m in marks)
+    return out, plan
+
+
+def armed(g, at, gap, slip, a, chips):
+    """Stones on the outer arms alone; the middle stays whole."""
+    way = np.array([-math.sin(a), math.cos(a)])
+    x = g.middle(400)[0]
+    out, plans = Glyph(), set()
+    for w in g:
+        lines = [(x, at[w] + k * gap[w] / 2) for k in (-1, 1)]
+        loops, plan = nicked(g[w][0], lines, way, chips[w])
+        plans.add(plan)
+        if loops is None:
+            return None
+        low = lambda c, w=w: min(s[0][1] for s in c) > at[w] - gap[w]
+        loops = [[s + (slip[w], 0) for s in c] if low(c) else c for c in loops]
+        out[w] = loops, g[w][1]
+    return out if len(plans) == 1 else None
+
+
 def thick(g):
     """No slivers: every loop has some height in every weight."""
     for w in g:
