@@ -1,0 +1,24 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="dotaccentcomb" format="2">
+  <unicode hex="0307"/>
+  <outline>
+    <contour>
+      <point x="-76.66" y="20.82"/>
+      <point x="-62.86" y="6.1"/>
+      <point x="-42.62" y="4.26" type="curve"/>
+      <point x="18.96" y="0.02" type="line"/>
+      <point x="37.36" y="-0.9"/>
+      <point x="53" y="10.14"/>
+      <point x="57.6" y="28.54" type="curve"/>
+      <point x="76.09" y="107.38" type="line"/>
+      <point x="82.53" y="133.14"/>
+      <point x="68.73" y="151.54"/>
+      <point x="41.13" y="152.46" type="curve"/>
+      <point x="-39.91" y="155.58" type="line"/>
+      <point x="-62.91" y="155.58"/>
+      <point x="-78.55" y="140.86"/>
+      <point x="-77.63" y="117.86" type="curve"/>
+      <point x="-76.66" y="41.06" type="line"/>
+    </contour>
+  </outline>
+</glyph>

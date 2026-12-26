@@ -325,14 +325,14 @@
       <string>tilde</string>
       <string>hungarumlaut</string>
       <string>uni0303</string>
-      <string>u0304.donor</string>
-      <string>u0306.donor</string>
-      <string>u0307.donor</string>
-      <string>u030A.donor</string>
-      <string>u030B.donor</string>
-      <string>u030C.donor</string>
-      <string>u0326.donor</string>
-      <string>u0328.donor</string>
+      <string>macroncomb</string>
+      <string>brevecomb</string>
+      <string>dotaccentcomb</string>
+      <string>ringcomb</string>
+      <string>hungarumlautcomb</string>
+      <string>caroncomb</string>
+      <string>commaaccentcomb</string>
+      <string>ogonekcomb</string>
       <string>uni1E9E</string>
       <string>guilsinglleft</string>
       <string>guilsinglright</string>

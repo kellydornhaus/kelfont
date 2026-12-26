@@ -90,6 +90,11 @@ def made(family, glyphs, plan):
     return out
 
 
+def roomy(g, side):
+    """A little more room on both sides."""
+    return g.shift(side).wide(lambda w: g[w][1] + 2 * side[w])
+
+
 class Special:
     def __init__(self, name, glyphs):
         self.name, self.g = name, glyphs
@@ -100,9 +105,11 @@ class Special:
     def changing(self, n):
         g = self.g[n]
         r = dice(self.name, n, "lean")
+        tilt = 2.6 if r[0] > 0.5 else -2.6
         if n in TURN[self.name]:
-            return shapes.turned(g)
-        a = 26 if r[0] > 0.5 else -26
+            return shapes.turned(g).rotate(tilt / 2, g.middle(400)[0], 300)
+        a = -30 if r[0] > 0.5 else 30
+        g = g.rotate(tilt, g.middle(400)[0], 0 if len(n) == 1 and n in "gpqy" else 200)
         k = [a, -a * (0.5 + r[1]), a * (0.4 + r[2] * 0.5), -a * (0.5 + r[3])]
         return shapes.lean(g, *k)
 
@@ -124,12 +131,16 @@ class Special:
                 spots.append((u, v, ci, i, t, size, normal, d))
         if not spots:
             return None
-        aims = [((0.12, 0.8), (0.95, 0.25)), ((0.9, 0.85), (0.05, 0.3))]
-        if dice(n, "crack")[0] > 0.5:
+        r = dice(n, "crack")
+        high, low = 0.62 + 0.3 * r[1], 0.12 + 0.3 * r[2]
+        aims = [((0.1, high), (0.95, low)), ((0.9, high), (0.05, low))]
+        if r[0] > 0.5:
             aims.reverse()
+        if n in "MWVmwv":  # keep away from the joins in the middle
+            spots = [s for s in spots if abs(s[0] - 0.5) > 0.27]
         out, first, more = g, None, 0
         for k, aim in enumerate(aims[0]):
-            if k and n in ("i", "l", "I", "exclam", "one", "j", "r", "t", "f"):
+            if k and (r[3] > 0.7 or n in ONCE):
                 break
 
             def score(s, aim=aim):
@@ -145,11 +156,14 @@ class Special:
                         continue
                     i += more if i > first[3] else 0
                 wide = {w: v * (0.8 if k else 1) for w, v in CRACK.items()}
+                deep = dict.fromkeys(wide, 0.68 if k else 0.8)
+                if k:  # the lightest weight has room for one crack only
+                    wide[100], deep[100] = 3, 0.03
                 new = None
                 for way in (-1, 1) if s[1] > 0.5 else (1, -1):
                     way *= 1 if s[6][0] >= 0 else -1
                     new = new or shapes.crack(
-                        out, ci, i, s[4], wide, 0.68 if k else 0.8, way
+                        out, ci, i, s[4], wide, deep, way, int(r[4 + k] * 3.99)
                     )
                 if new:
                     more = len(new[400][0][ci]) - len(out[400][0][ci])
@@ -164,14 +178,16 @@ class Special:
         if n not in stones.CUTS:
             return None
         way = 1 if dice(n, "stack")[0] > 0.5 else -1
-        slip = {100: 9 * way, 400: 15 * way, 900: 16 * way}
+        k = way * (0.45 if n in HOLES else 1)
+        slip = {100: 13 * k, 400: 16 * k, 900: 17 * k}
         cuts = [dict(zip((100, 400, 900), at)) for at in stones.CUTS[n]]
-        return shapes.stacked(self.g[n], cuts, STONES, slip, 2.4 * way)
+        out = shapes.stacked(self.g[n], cuts, STONES, slip, 2.4 * way)
+        return roomy(out, {100: 8, 400: 9, 900: 10})
 
     def shiny(self, n):
         return shapes.shine(
-            self.g[n], {100: 32, 400: 58, 900: 64}, {100: 22, 400: 34, 900: 38},
-            {100: 130, 400: 130, 900: 130}, {100: 22, 400: 34, 900: 38},
+            self.g[n], {100: 36, 400: 58, 900: 64}, {100: 17, 400: 34, 900: 38},
+            {100: 130, 400: 130, 900: 130}, {100: 19, 400: 34, 900: 38},
         )  # fmt: skip
 
     def dripping(self, n):
@@ -180,11 +196,11 @@ class Special:
         def want(feet, wide):
             """Where they hang: long and short by turns, never in a row."""
             if feet == 1:
-                if wide > 11:
+                if wide > 13:
                     size = (1.0, 0.42, 0.7) if r[0] > 0.5 else (0.6, 1.0, 0.36)
                     return [(0, k, v) for k, v in zip((0.04, 0.48, 0.95), size)]
                 if wide > 6.4:
-                    size = (1.0, 0.5) if r[0] > 0.5 else (0.5, 1.0)
+                    size = (1.0, 0.4) if r[0] > 0.5 else (0.5, 1.1)
                     return [(0, k, v) for k, v in zip((0.05, 0.95), size)]
                 return [(0, 0.3 + 0.4 * r[0], 1.0)]
             size = (1.0, 0.45, 0.75) if r[2] > 0.5 else (0.5, 1.0, 0.65)
@@ -202,7 +218,8 @@ class Special:
         g = self.g[n]
         x = {w: g.middle(w)[0] for w in g}
         r = dice(n, "bounce", way)[0]
-        return g.rotate(way * (3.0 + 2.5 * r), x, 300).shift(0, 46 * way + 6)
+        g = g.rotate(way * (3.2 + 2.5 * r), x, 300).shift(0, 48 * way + 6)
+        return roomy(g, {100: 7, 400: 8, 900: 10})
 
     def faced(self, n):
         g = self.g[n]
@@ -212,6 +229,10 @@ class Special:
             lo, hi = W.box([outer])
             x, y = (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2
             wide, tall = hi[0] - lo[0], hi[1] - lo[1]
+            if n == "Q":  # above the tail
+                hole = W.box([min(g[w][0], key=W.area)])
+                x, y = (hole[0] + hole[1]) / 2
+                tall = wide * 1.02
             k = min(wide, tall * 0.86) / 600
             r = 47 * k
             up = y + tall * 0.1
@@ -306,15 +327,20 @@ class Special:
         return out
 
     def slashed(self, g):
-        def bar(w):
-            hole = min(g[w][0], key=W.area)
-            lo, hi = W.box([hole])
-            t = {100: 60, 400: 64, 900: 60}[w]
-            x0, x1 = lo[0] - t * 0.2, hi[0] + t * 0.2
-            y0, y1 = lo[1] + (hi[1] - lo[1]) * 0.2, hi[1] - (hi[1] - lo[1]) * 0.2
-            return tube([(x0, y0), (x1, y1)], t, 0, False)
+        def f(w):
+            cs = list(g[w][0])
+            k = min(range(len(cs)), key=lambda i: W.area(cs[i]))
+            lo, hi = W.box([cs[k]])
+            x = (lo[0] + hi[0]) / 2
+            more = {100: 1, 400: 1.2, 900: 1.42}[w]  # a wider hole for the slash
+            cs[k] = [np.stack([x + (s[:, 0] - x) * more, s[:, 1]], 1) for s in cs[k]]
+            lo, hi = W.box([cs[k]])
+            t = {100: 58, 400: 56, 900: 54}[w]
+            x0, x1 = lo[0] - t * 0.3, hi[0] + t * 0.3
+            y0, y1 = lo[1] + (hi[1] - lo[1]) * 0.17, hi[1] - (hi[1] - lo[1]) * 0.17
+            return [*cs, tube([(x0, y0), (x1, y1)], t, 0, False)], g[w][1]
 
-        return Glyph({w: ([*cs, bar(w)], a) for w, (cs, a) in g.items()})
+        return Glyph({w: f(w) for w in g})
 
     def even(self, n):
         """A figure in the common width."""
@@ -340,11 +366,11 @@ class Special:
 
     def fraction(self):
         def f(w):
-            t = {100: 56, 400: 84, 900: 92}[w]
+            t = {100: 56, 400: 100, 900: 124}[w]
             line = tube(
                 [(-150, -6), (150, 700)], t, 0 if self.round else SOFT[w], False
             )
-            r = {100: 92, 400: 96, 900: 98}[w]
+            r = {100: 92, 400: 100, 900: 106}[w]
             return [[s + (r, 0) for s in line]], 2 * r
 
         return Glyph({w: f(w) for w in (100, 400, 900)})
@@ -360,8 +386,10 @@ class Special:
         return out
 
 
+HOLES = {*"ABDOPQRabdegopq", "zero", "four", "six", "eight", "nine", "ampersand"}
 STONES = {100: 17, 400: 26, 900: 28}
-CRACK = {100: 26, 400: 52, 900: 56}
+ONCE = ("i", "l", "I", "exclam", "one", "j", "r", "t", "f")
+CRACK = {100: 38, 400: 56, 900: 60}
 FOOT = {100: 96, 400: 96, 900: 92}
 
 
@@ -405,9 +433,9 @@ def add(fam):
             fam.add(done[n], new[end, n], fam.like.get(n, n), s.code)
             s.code += 1
 
-    full = {w: UP[w] * 0.98 for w in UP}
+    full = {100: 84, 400: 176, 900: 178}
     thin = {100: 66, 400: 60, 900: 60}
-    foot = {100: 74, 400: 90, 900: 96}
+    foot = {100: 34, 400: 34, 900: 34}
     join = [
         ("O", full),
         ("o", full),

@@ -1,0 +1,24 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="macroncomb" format="2">
+  <unicode hex="0304"/>
+  <outline>
+    <contour>
+      <point x="-175.1" y="15"/>
+      <point x="-156.4" y="-1"/>
+      <point x="-128.9" y="0" type="curve"/>
+      <point x="131.8" y="10" type="line"/>
+      <point x="159.3" y="11"/>
+      <point x="176.9" y="29"/>
+      <point x="173.6" y="54" type="curve"/>
+      <point x="170.3" y="88" type="line"/>
+      <point x="168.1" y="110"/>
+      <point x="151.6" y="124"/>
+      <point x="127.4" y="124" type="curve"/>
+      <point x="-128.9" y="127" type="line"/>
+      <point x="-155.3" y="128"/>
+      <point x="-172.9" y="112"/>
+      <point x="-174" y="88" type="curve"/>
+      <point x="-174" y="40" type="line"/>
+    </contour>
+  </outline>
+</glyph>

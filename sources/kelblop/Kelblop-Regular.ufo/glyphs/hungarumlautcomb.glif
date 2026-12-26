@@ -1,0 +1,42 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="hungarumlautcomb" format="2">
+  <unicode hex="030B"/>
+  <outline>
+    <contour>
+      <point x="-114.27" y="-1.56"/>
+      <point x="-102.23" y="3.44"/>
+      <point x="-95.35" y="12.44" type="curve"/>
+      <point x="-36.87" y="83.44" type="line"/>
+      <point x="-4.19" y="124.44"/>
+      <point x="-13.65" y="151.44"/>
+      <point x="-61.81" y="151.44" type="curve"/>
+      <point x="-122.87" y="151.44" type="line"/>
+      <point x="-138.35" y="151.44"/>
+      <point x="-151.25" y="140.44"/>
+      <point x="-155.55" y="124.44" type="curve"/>
+      <point x="-175.33" y="56.44" type="line"/>
+      <point x="-183.93" y="29.44"/>
+      <point x="-172.75" y="8.44"/>
+      <point x="-147.81" y="4.44" type="curve"/>
+      <point x="-125.45" y="0.44" type="line"/>
+    </contour>
+    <contour>
+      <point x="81.73" y="-1.56"/>
+      <point x="93.77" y="3.44"/>
+      <point x="100.65" y="12.44" type="curve"/>
+      <point x="159.13" y="83.44" type="line"/>
+      <point x="191.81" y="124.44"/>
+      <point x="182.35" y="151.44"/>
+      <point x="134.19" y="151.44" type="curve"/>
+      <point x="73.13" y="151.44" type="line"/>
+      <point x="57.65" y="151.44"/>
+      <point x="44.75" y="140.44"/>
+      <point x="40.45" y="124.44" type="curve"/>
+      <point x="20.67" y="56.44" type="line"/>
+      <point x="12.07" y="29.44"/>
+      <point x="23.25" y="8.44"/>
+      <point x="48.19" y="4.44" type="curve"/>
+      <point x="70.55" y="0.44" type="line"/>
+    </contour>
+  </outline>
+</glyph>

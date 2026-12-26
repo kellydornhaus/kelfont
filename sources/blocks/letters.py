@@ -31,9 +31,19 @@ SIDEWAYS = {
 }
 FIXED = {"percent", "perthousand"}  # these are full already
 HALF = {"numbersign"}
+LITTLE = {
+    "plus",
+    "braceleft",
+    "braceright",
+    "asciitilde",
+}  # these take a third of the growth
 
 # Room added across the counters of the heaviest weight: from, to, how much.
-OPEN = {"Kelblok": {"g": (180, 330, 26), "ampersand": (255, 385, 26)}}
+EVEN = {("Kelblop", "E"): (6, 9)}  # small pieces of one edge, made straight
+OPEN = {
+    "Kelblok": {"g": (180, 330, 26), "ampersand": (255, 385, 26), "euro": (12, 40, 22)},
+    "Kelblop": {"euro": (22, 70, 22)},
+}
 
 
 def opened(contours, wide, band):
@@ -69,10 +79,18 @@ def one(job):
     if w == 900 and name in FIXED:
         w = 400
     new = W.reweigh(contours, W.MASTERS[w], strokes)
-    if w == 900 and name in SIDEWAYS | HALF:
-        k = np.array([0.4 if name in HALF else 1, 0])
+    if w == 900 and name in SIDEWAYS | HALF | LITTLE:
+        k = np.array(
+            [0.35, 0.35] if name in LITTLE else [0.4 if name in HALF else 1, 0]
+        )
         old = W.reweigh(contours, W.MASTERS[400], strokes)
         new = [[a + (b - a) * k for a, b in zip(c, d)] for c, d in zip(old, new)]
+    if w == 900 and (family, name) in EVEN:
+        first, last = EVEN[family, name]
+        a, b = new[0][first][0].copy(), new[0][last][-1].copy()
+        for i in range(first, last + 1):
+            s = new[0][i]
+            s[:, 1] = a[1] + (b[1] - a[1]) * (s[:, 0] - a[0]) / (b[0] - a[0])
     new, wide = W.fit(contours, new, wide, W.MASTERS[w])
     if w == 900 and name in OPEN.get(family, {}):
         return opened(new, wide, OPEN[family][name])

@@ -1,0 +1,28 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="ogonekcomb" format="2">
+  <unicode hex="0328"/>
+  <outline>
+    <contour>
+      <point x="-35.95" y="-19.33"/>
+      <point x="-65.88" y="-54.7"/>
+      <point x="-79.04" y="-93.08" type="curve"/>
+      <point x="-97.35" y="-146.52"/>
+      <point x="-93.36" y="-197.1"/>
+      <point x="-68.54" y="-226.07" type="curve"/>
+      <point x="-32.99" y="-267.55"/>
+      <point x="27.09" y="-277.75"/>
+      <point x="74.33" y="-250.33" type="curve"/>
+      <point x="90.41" y="-155.68" type="line"/>
+      <point x="70.97" y="-180.85"/>
+      <point x="31.32" y="-174.11"/>
+      <point x="21.28" y="-143.94" type="curve"/>
+      <point x="19.25" y="-137.86"/>
+      <point x="19.39" y="-131.33"/>
+      <point x="19.78" y="-124.93" type="curve"/>
+      <point x="21.61" y="-94.47"/>
+      <point x="43.28" y="-68.86"/>
+      <point x="73.01" y="-62.01" type="curve"/>
+      <point x="-0.27" y="0" type="line"/>
+    </contour>
+  </outline>
+</glyph>

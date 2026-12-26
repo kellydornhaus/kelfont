@@ -414,22 +414,22 @@
     <string>two.glif</string>
     <key>u</key>
     <string>u.glif</string>
-    <key>u0304.donor</key>
-    <string>u0304.donor.glif</string>
-    <key>u0306.donor</key>
-    <string>u0306.donor.glif</string>
-    <key>u0307.donor</key>
-    <string>u0307.donor.glif</string>
-    <key>u030A.donor</key>
-    <string>u030A_.donor.glif</string>
-    <key>u030B.donor</key>
-    <string>u030B_.donor.glif</string>
-    <key>u030C.donor</key>
-    <string>u030C_.donor.glif</string>
-    <key>u0326.donor</key>
-    <string>u0326.donor.glif</string>
-    <key>u0328.donor</key>
-    <string>u0328.donor.glif</string>
+    <key>macroncomb</key>
+    <string>macroncomb.glif</string>
+    <key>brevecomb</key>
+    <string>brevecomb.glif</string>
+    <key>dotaccentcomb</key>
+    <string>dotaccentcomb.glif</string>
+    <key>ringcomb</key>
+    <string>ringcomb.glif</string>
+    <key>hungarumlautcomb</key>
+    <string>hungarumlautcomb.glif</string>
+    <key>caroncomb</key>
+    <string>caroncomb.glif</string>
+    <key>commaaccentcomb</key>
+    <string>commaaccentcomb.glif</string>
+    <key>ogonekcomb</key>
+    <string>ogonekcomb.glif</string>
     <key>uacute</key>
     <string>uacute.glif</string>
     <key>ucircumflex</key>

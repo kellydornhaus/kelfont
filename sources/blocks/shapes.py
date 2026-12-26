@@ -182,19 +182,28 @@ def edge(g, ci, i, t):
     return out
 
 
-def crack(g, ci, i, t, wide, reach=0.8, way=1):
+CRACKS = [  # how far in, how far along, how wide: from the edge to the tip
+    [(0.0, 0.0, 1.0), (0.36, 0.42, 0.7), (0.52, 0.2, 0.55), (0.95, 0.74, 0)],
+    [(0.0, 0.0, 1.0), (0.28, -0.1, 0.72), (0.58, 0.28, 0.5), (1.0, 0.14, 0)],
+    [(0.0, 0.0, 1.0), (0.42, 0.16, 0.66), (0.5, 0.42, 0.52), (1.0, 0.62, 0)],
+    [(0.0, 0.0, 1.0), (0.24, 0.3, 0.8), (0.62, 0.22, 0.45), (0.9, 0.56, 0)],
+]
+
+
+def crack(g, ci, i, t, wide, reach, way=1, kind=0):
     """Break an edge open: a jagged line that narrows into the stone."""
-    path = [(0.0, 0.0, 1.0), (0.36, 0.5, 0.74), (0.5, 0.28, 0.6), (0.92, 0.92, 0)]
     out = Glyph()
     for w, (p, u, n, d) in edge(g, ci, i, t).items():
         s = g[w][0][ci][i]
         long = np.hypot(*(s[1] - s[0]))
         d = min(d, 330)
-        size = min(d, 170)
-        mid = [p + n * d * reach * a + u * way * size * b for a, b, _ in path]
-        for m in mid[1:]:
-            if room(g[w][0], m) < wide[w] * 0.42:
-                return None
+        size = min(d, 190) * min(1, 1.25 * reach[w])
+        path = CRACKS[kind]
+        mid = [p + n * d * reach[w] * a + u * way * size * b for a, b, _ in path]
+        if reach[w] > 0.2:
+            for m, least in zip(mid[1:], (0.5, 0.6, 0.9)):
+                if room(g[w][0], m) < min(wide[w] * least, 0.17 * d):
+                    return None
         half_ = [wide[w] / 2 * k for _, _, k in path]
         one = [m - u * h for m, h in zip(mid, half_)]
         two = [m + u * h for m, h in zip(mid, half_)][:-1]
@@ -261,12 +270,14 @@ def drop(contours, x, a, long, span):
     l, r = (floor(contours, k) for k in span)
     l, r = (y if v is None or abs(v - y) > 2.2 * a else v for v in (l, r))
     b = a * 1.3
-    neck = y - long * 0.45
+    narrow = span[1] - span[0] < 6.6 * a
+    neck = y - long * (0.62 if narrow else 0.45)
+    k = 74 if narrow else 12  # a slim foot flows into its drip
     return corner(
         [
-            (span[0], l + 1, 90, -12), (x - a, neck, -90), (x - b, y - long, -90),
+            (span[0], l + 1, 90, -k), (x - a, neck, -90), (x - b, y - long, -90),
             (x, y - long - b, 0), (x + b, y - long, 90), (x + a, neck, 90),
-            (span[1], r + 1, 12, 90), (span[1], r + a, 90, 180), (span[0], l + a, 180, -90),
+            (span[1], r + 1, k, 90), (span[1], r + a, 90, 180), (span[0], l + a, 180, -90),
         ]
     )  # fmt: skip
 
@@ -305,7 +316,8 @@ def tongues(g, want, a, long, heights=(46, 60, 34, 76, 20)):
             span = x - 1.75 * a[w], x + 1.75 * a[w]
             if narrow:
                 x, span = (lo + hi) / 2, (lo + 3, hi - 3)
-            out[w][0].append(drop(g[w][0], x, a[w], long[w] * size, span))
+            thick_ = a[w] * (1 if narrow else 0.7 + 0.42 * size)
+            out[w][0].append(drop(g[w][0], x, thick_, long[w] * size, span))
     return Glyph(out)
 
 
@@ -315,31 +327,40 @@ def pairs(xs):
 
 def shine(g, inset_, thick, long, dot):
     """A bright line and a dot along the upper left edge, inside the letter."""
-    best = None
-    for ci, c in enumerate(g[400][0]):
-        if W.area(c) < 0:
-            continue
-        for i, s in enumerate(c):
-            size = np.hypot(*(s[-1] - s[0]))
-            if size < 60:
+    _, y0, _, y1 = g.box(400)
+    for share, top in ((1, False), (0.7, False), (1, True), (0.45, False), (0.6, True)):
+        best = None
+        for ci, c in enumerate(g[400][0]):
+            if W.area(c) < 0:
                 continue
-            for t in (0.12, 0.25, 0.4, 0.55, 0.7, 0.85):
-                e = edge(g, ci, i, t)
-                p, _, n, _ = e[400]
-                if n[0] < 0.3 or n[1] > 0.35:
+            for i, s in enumerate(c):
+                if np.hypot(*(s[-1] - s[0])) < 40:
                     continue
-                score = p[1] - 0.75 * p[0] - 60 * max(0, n[1])
-                if best is not None and score <= best[0]:
-                    continue
-                path = {
-                    w: follow(g, w, ci, i, t, inset_[w], thick[w], long[w], dot[w])
-                    for w in g
-                }
-                if all(path.values()):
-                    best = score, path
-    if best is None:
-        return None
-    return Glyph({w: (g[w][0] + best[1][w], g[w][1]) for w in g})
+                for t in (0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95):
+                    p, _, n, _ = edge(g, ci, i, t)[400]
+                    if p[1] < y0 + 0.5 * (y1 - y0):
+                        continue
+                    if n[1] > 0.35 or n[0] < (-0.25 if top else 0.35):
+                        continue
+                    if (
+                        p[0] > min(g.edges(400, p[1] - 0.7), default=1e9) + 30
+                        and not top
+                    ):
+                        continue
+                    score = p[1] - 0.75 * p[0]
+                    if best is not None and score <= best[0]:
+                        continue
+                    path = {
+                        w: follow(
+                            g, w, ci, i, t, inset_[w], thick[w], long[w] * share, dot[w]
+                        )
+                        for w in g
+                    }
+                    if all(path.values()):
+                        best = score, path
+        if best:
+            return Glyph({w: (g[w][0] + best[1][w], g[w][1]) for w in g})
+    return None
 
 
 def follow(g, w, ci, i, t, deep, thick, long, dot):
@@ -368,15 +389,17 @@ def follow(g, w, ci, i, t, deep, thick, long, dot):
         return spot(d) + n * deep, depth(g[w][0], spot(d) + n * 0.5, n)
 
     marks = [inner(long * k) for k in (0.0, 0.33, 0.66, 1.0)]
-    far = inner(long + thick / 2 + dot * 1.5)
+    far = inner(long + thick / 2 + dot * 1.75)
     need = deep + thick * 1.1
     if any(d < need for _, d in [*marks, far]):
         return None
     if any(room(g[w][0], m) < deep * 0.8 for m, _ in [*marks, far]):
         return None  # too near to an end of the stroke
     line = [m for m, _ in marks]
-    turn = W.unit(line[1] - line[0]) @ W.unit(line[3] - line[2])
-    if turn < 0.35:
+    ways = [W.unit(b - a) for a, b in pairwise([*line, far[0]])]
+    if ways[0] @ ways[2] < 0.35 or min(a @ b for a, b in pairwise(ways)) < 0.8:
+        return None
+    if abs(np.hypot(*(far[0] - line[3])) - thick / 2 - dot * 1.75) > dot * 0.5:
         return None
     x, y = far[0]
     r = dot / 2

@@ -14,6 +14,11 @@ from kit import WEIGHTS, crossings
 ROWS = np.arange(-190, 760, 10) + 0.5
 FAR = 210  # white further in than this does not count
 LEAST = {100: 60, 400: 24, 900: 32}  # letters never stand closer
+# Pairs moved by eye in the lightest weight.
+BY_EYE = {
+    "Kelblok": {"GG": -46, "EG": 14, "GS": 14},
+    "Kelblop": {"To": -34, "Te": -34, "Tc": -34, "Ta": -30, "Ts": -26},
+}
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
 
@@ -122,6 +127,8 @@ def measure(fam, kept, extra=()):
                 # stay near the change that the weight itself asks for
                 k = now + np.clip(k - now, -70 if w == 100 else -24, 34)
                 k -= closer
+                if w == 100 and len(a + b) == 2:
+                    k += BY_EYE[fam.name].get(a + b, 0)
                 k = max(k, LEAST[w] - closest(x, y)) if closest(x, y) < 400 else k
                 row[w] = 0 if abs(k) < 5 else int(round(k / 2) * 2)
             if any(row.values()):

@@ -26,16 +26,10 @@ MARKS = [
 ]
 KEPT = {0x300, 0x301, 0x302, 0x308, 0x327}  # the family's own marks
 BELOW = {0x326, 0x327, 0x328}
-RENAMED = {
-    "u0304.donor": "macroncomb",
-    "u0306.donor": "brevecomb",
-    "u0307.donor": "dotaccentcomb",
-    "u030A.donor": "ringcomb",
-    "u030B.donor": "hungarumlautcomb",
-    "u030C.donor": "caroncomb",
-    "u0326.donor": "commaaccentcomb",
-    "u0328.donor": "ogonekcomb",
-}
+JOINING = [
+    "macroncomb", "brevecomb", "dotaccentcomb", "ringcomb", "hungarumlautcomb", "caroncomb",
+    "commaaccentcomb", "ogonekcomb",
+]  # fmt: skip
 TWICE = {
     "tildecomb": 0x303, "uni0304": 0x304, "uni0306": 0x306, "uni0307": 0x307, "uni030A": 0x30A,
     "uni030B": 0x30B, "uni030C": 0x30C, "uni0326": 0x326, "uni0328": 0x328,
@@ -91,8 +85,11 @@ def marks(g, round_):
     return done
 
 
-def letters(glyphs, codes, marks, source):
-    """Every accented letter: {name: Glyph}, and {base: {weight: x}} for marks."""
+def letters(glyphs, codes, marks, source, places):
+    """Every accented letter: {name: Glyph}, and {base: {weight: x}} for marks.
+
+    places holds the middle, bottom and top of the mark in each Regular letter.
+    """
     names = {c: n for n, cs in codes.items() for c in cs}
     out, spots, like = {}, {}, {}
     gap = None
@@ -105,11 +102,7 @@ def letters(glyphs, codes, marks, source):
             if mark == 0x327 and parts[0] in "GgKkLlNnRr":
                 mark = 0x326
             like[name] = base
-            now = source[name][0]
-            body = source[base][0]
-            rest = now[len(body) :]
-            lo, hi = W.box(rest)
-            at = (lo[0] + hi[0]) / 2
+            at, bottom, top = places[name]
             wide = source[base][1]
             b = glyphs[
                 {"i": "dotlessi", "j": "uni0237"}.get(base, base)
@@ -117,9 +110,9 @@ def letters(glyphs, codes, marks, source):
                 else base
             ]
             low = mark in BELOW
-            y = hi[1] if low else lo[1]
+            y = top if low else bottom
             if mark == 0x301 and base == "e":
-                gap = lo[1] - W.box(body)[1][1]
+                gap = bottom - W.box(source[base][0])[1][1]
             dx = {w: at + b.middle(w)[0] - b.middle(400)[0] for w in b}
             out[name] = [b, base, mark, dx, y, wide, low]
     for name, (b, base, mark, dx, y, wide, low) in out.items():

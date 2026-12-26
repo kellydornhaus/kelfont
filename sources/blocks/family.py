@@ -1,11 +1,15 @@
 """All glyphs of a family: {name: Glyph}, codes, and what each is like."""
 
+import json
+from pathlib import Path
+
 import accents
 import letters
 import source
 from kit import Glyph
 from signs import Signs
 
+PLACES = json.loads((Path(__file__).parent / "places.json").read_text())
 ALIAS = {"Kelblop": {"O": 0xD8, "o": 0xF8}}  # codes that pointed at plain letters
 
 
@@ -27,8 +31,8 @@ def load(family):
             glyphs[name] = g
     marks = accents.marks(old, round_)
     byname = {n: c for c, n, _ in accents.MARKS}
-    for name, now in accents.RENAMED.items():
-        glyphs[name] = marks[byname[now]].wide(0)
+    for name in accents.JOINING:
+        glyphs[name] = marks[byname[name]].wide(0)
     for name, code in accents.TWICE.items():
         glyphs[name] = marks[code].wide(0)
     glyphs["uni0303"] = marks[0x303].wide(0)
@@ -38,20 +42,17 @@ def load(family):
             lift = 0 if code in accents.BELOW else 548
             m = marks[code].shift(0, lift)
             glyphs[alone[single]] = spaced(signs, m)
-    built, like, spots, gap = accents.letters(glyphs, codes, marks, raw)
+    built, like, spots, gap = accents.letters(glyphs, codes, marks, raw, PLACES[family])
     glyphs |= built
     if round_:
         glyphs["Oslash"], glyphs["oslash"] = new["Oslash"], new["oslash"]
         codes["Oslash"], codes["oslash"] = [0xD8], [0xF8]
-    fix = accents.RENAMED
-    glyphs = {fix.get(n, n): g for n, g in glyphs.items()}
-    codes = {fix.get(n, n): c for n, c in codes.items()}
     like |= {
         "AE": "A", "OE": "O", "oe": "o", "ae": "a", "Eth": "D", "Dcroat": "D", "Oslash": "O",
         "oslash": "o", "dotlessi": "i", "uni0237": "j", "Lslash": "L", "lslash": "l", "nbspace": "space",
     }  # fmt: skip
     out = Family(family, glyphs, codes, like, spots, gap, raw)
-    out.fresh = set(new) | {fix.get(n, n) for n in raw if n in fix}
+    out.fresh = set(new) | set(accents.JOINING)
     return out
 
 
