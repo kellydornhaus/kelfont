@@ -177,7 +177,7 @@ GAPS = {  # serifs side by side keep a little more room in the heavy weights
     "w": [(x, y, d, None) for x, d in ((241, -4), (256, 4), (444, -4), (458, 4)) for y in (542, 552)],
 }  # fmt: skip
 BY_HAND = {
-    ("Keldom", "five", False): [(362, 739, -12, 4), (232, 616, -6, 0)],
+    ("Keldom", "five", False): [(362, 739, -19, 6), (232, 616, 3, 0)],
     ("Keldom", "Q.sword", True): [(1178, 398, -58, 90)],
     ("Keldom", "H_E", False): [(1114, 1400, 26, 0), (1129, 1399, 26, 0), (1142, 1398, 20, 0), (1114, 0, 26, 0), (1129, 0, 26, 0), (1141, 2, 20, 0)],
     ("Keldom", "g", True): [(1137, 405, 30, 0), (1137, 459, 30, None), (814, 459, -24, None), (814, 405, -24, 0)],
@@ -189,8 +189,10 @@ BY_HAND = {
     ("Keldom", "Z", True): [(1240, 1248, 45, None), (1240, 1284, 50, None), (1240, 1400, 48, 0), (4, 0, -48, 0), (4, 152, -45, None), (4, 116, -50, None)],
     ("Keldom", "z", True): [(924, 888, 32, None), (924, 920, 40, None), (924, 1020, 36, 0), (4, 0, -36, 0), (4, 132, -32, None), (4, 100, -40, None)],
     ("Keldom", "seven", True): [(1088, 1248, 60, None), (1088, 1284, 55, None), (1088, 1400, 57, 0)],
-    ("Keldom", "J", True): [(359, 92, -34, None), (360, 128, -30, None)],
+    ("Keldom", "J", True): [(359, 92, -62, None), (360, 128, -58, None)],
     ("Keldom", "k", True): [(410, 473, 38, 90), (410, 730, 38, 0), (469, 966, 38, None), (469, 1020, 38, 0), (386, 446, 38, 95), (386, 730, 38, 0), (442, 984, 38, None), (442, 1020, 38, 0)],
+    ("Keldom", "R.sword", True): [(655, 560, 35, None), (696, 567, 35, -27), (736, 560, 35, -27)],
+    ("Keldom", "b", True): [(870, 558, 60, 8)],
     ("Keldom", "K", True): [(486, 623, 46, 110), (559, 1340, 46, None), (488, 597, 46, 110), (488, 990, 46, 0), (558, 1360, 46, None), (558, 1400, 46, 0)],
     ("Keldom", "m_e", True): [(1211, 739, None, -75), (1211, 730, None, -75)],
     ("Keldom", "ampersand", True): [(1251, 333, 6, 60)],
@@ -202,26 +204,41 @@ BY_HAND = {
     ("Keldal", "two", False): [(373, 123, None, -4), (128, 123, -9, -4)],
     ("Keldal", "R", True): [(592, 0, -24, 0), (431, 346, 8, 0), (668, 0, 8, 0), (668, 14, 8, 4)],
     ("Keldal", "four", True): [(111, 248, 6, None)],
-    ("Keldal", "ampersand", True): [(545, 234, 10, 12), (521, 260, 11, 11), (443, 145, -15, -13.5)],
+    ("Keldal", "ampersand", True): [(545, 234, 8, 12), (567, 304, -6, 5), (572, 338, -9, 0), (521, 260, 11, 11), (443, 145, -15, -13.5)],
     ("Keldal", "sterling", True): [(267, 406, 19, 3), (273, 367, 18, None), (140, 305, -17.5, None), (159, 181, -14, 0)],
     ("Keldal", "sterling", False): [(273, 367, -13.5, None), (140, 305, 13, None)],
+    ("Keldal", "F", True): [(360, 678, 0, -11.5), (388, 678, 0, -11.5), (411, 679, 0, -12.5)],
+    ("Keldal", "F", False): [(360, 678, 0, 8.2), (388, 678, 0, 8.2), (411, 679, 0, 7.2)],
+    ("Keldal", "five", True): [(299, 500, 0, 6), (125, 468, 15, 11)],
+    ("Keldal", "eight", True): [(151, 517, 0, -10), (232, 669, -11, 0), (213, 594, 0, 10)],
+    ("Keldal", "uni2078", True): [(163, 517, 0, -10), (244, 669, -11, 0), (225, 594, 0, 10)],
+    ("Keldal", "h", True): [(x, y, None, v) for x in (187, 360) for y, v in ((237, -11), (326, 11))],
+    ("Keldal", "H", True): [(x, y, v, None) for x, v in ((326, 9), (390, -9)) for y in (0, 10, 750, 760)],
     ("Keldal", "at", True): [(599, 209, 12, 0)],
     ("Keldal", "M.arch", True): GAPS["M"],
     ("Keldal", "m.arch", True): GAPS["m"],
     ("Keldal", "W.arch", True): GAPS["W"],
     ("Keldal", "w.arch", True): GAPS["w"],
     ("Keldal", "G", True): [(674, 347, 20, 3), (674, 357, 20, 13), (388, 357, -14, 13), (388, 253, -14, 0), (401, 253, -8, 0), (388, 281, -14, -6), (401, 281, -10, -6)],
-    ("Keldom", "G", True): [(1503, 570, 36, 0), (1503, 630, 36, None), (1101, 630, -30, None), (1101, 570, -30, 0)],
+    ("Keldom", "G", True): [(1503, 570, 36, 0), (1503, 630, 36, None), (1101, 630, -30, None), (1101, 570, -30, 0), (1492, 590, 34, 0), (1492, 630, 34, None), (1084, 630, -28, None), (1084, 590, -28, 0)],
 }  # fmt: skip
-BY_HAND |= {
-    (f, f"{n}.tnum", h): v for (f, n, h), v in BY_HAND.items() if n in ("two", "four", "five")
+
+
+# how far a figure of equal width stands to the right of the plain one
+SHIFT = {
+    "Keldom": {"two": 52, "four": 10, "five": 52, "seven": 74, "eight": 12},
+    "Keldal": {"two": 12, "four": 0, "five": 13, "seven": 13, "eight": 4},
 }
-BY_HAND |= {
-    (f, f"{n}.tab", h): v for (f, n, h), v in BY_HAND.items() if n in ("two", "four", "five")
-}
-BY_HAND |= {("Keldom", "G.jewel", True): BY_HAND["Keldom", "G", True]}
-BY_HAND |= {("Keldom", "g.jewel", True): BY_HAND["Keldom", "g", True]}
-BY_HAND |= {("Keldom", "G.crown", True): BY_HAND["Keldom", "G", True]}
+
+
+def by_hand(family, name, heavy):
+    """A letter with a jewel, a crown or no windows follows the plain one."""
+    name = name.replace(".plain", "")
+    base = name.split(".")[0]
+    rows = BY_HAND.get((family, name, heavy)) or BY_HAND.get((family, base, heavy), ())
+    dx = SHIFT[family].get(base, 0) if name.endswith((".tnum", ".tab")) else 0
+    return [(x + dx, *rest) for x, *rest in rows]
+
 
 COMMA = re.compile(r"(comma|semicolon|quote(left|right|dblleft|dblright|singlbase|dblbase))(\.|$)")
 WORDS = {"joinTHE", "joinOF", "joinAND", "joinOF_THE", "joinFROM"}
@@ -353,6 +370,10 @@ def drawn(job):
         dy = float(np.median([p[:, 1].min() for p in tall]))
         heights = (float(np.median([p[:, 1].max() for p in tall])) - dy,)
     change = replace(change, up=change.up * calm, level=change.level * calm)
+    if change.up > 0 and family.name == "Keldom" and re.match(r"(S|s|S_T|s_t|dollar)\b", name):
+        change = replace(change, stones=0.4)  # the row of jewels is tight on this bend
+    elif change.up < 0 and family.name == "Keldal":
+        change = replace(change, stones=1.4)  # or the walls beside them get too thin
     if raised(name):
         dy = family.heights[0] - family.small
     if raised(name) or name.endswith(".dnom"):
@@ -402,7 +423,7 @@ def drawn(job):
         family.scale,
         quiet,
         ring and [c for c, k in zip(ring, inlay(name, ring, family.scale)) if not k],
-        BY_HAND.get((family.name, name.replace(".plain", ""), change.up > 0), ()),
+        by_hand(family.name, name, change.up > 0),
     )
     done = dict(zip(rest, done)) | wavy
     cs = [done[i] if i in done else swollen(c, change, family.scale) for i, c in enumerate(cs)]

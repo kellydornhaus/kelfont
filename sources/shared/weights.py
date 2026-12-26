@@ -24,6 +24,7 @@ class Change:
     level: float  # and a level one
     wide: float  # the whole letter is widened by this first
     air: float  # share of the gain that is added to the sides
+    stones: float = 1  # how much stones and windows follow the width of their stroke
 
 
 def points(s, t):
@@ -255,7 +256,13 @@ def moves(contours, change, every_height, scale, blade=(), quiet=(-1e9, 0), ring
                 at = points(s, (0.12, 0.3, 0.5, 0.7, 0.88))
                 g = gain(edges, at, n, change, scale, straight=size > 90 * scale)
                 g = 0 if held(points(s, [0.5])[0], n, heights, scale) else g
-                if blade and (h := beside.hit(points(s, [0.5])[0], n)) and h[0] < 60 * scale:
+                # but not the upright stem beside it
+                if (
+                    blade
+                    and abs(n[0]) < 0.99
+                    and (h := beside.hit(points(s, [0.5])[0], n))
+                    and h[0] < 60 * scale
+                ):
                     g = 0  # the cut that a sword lies in
                 ends.append((n, g, n, g, size))
                 continue
@@ -587,7 +594,7 @@ def eased(old, new, scale):
 ANGLES = [np.array([np.cos(a), np.sin(a)]) for a in np.linspace(0, np.pi, 60, endpoint=False)]
 
 
-def set_in_line(stones, edges, way, scale):
+def set_in_line(stones, edges, way, scale, share=1):
     """Stones and windows above each other in one upright stem keep one axis."""
     places = [placed(c, edges, way, scale) for c in stones]
     out = []
@@ -603,7 +610,7 @@ def set_in_line(stones, edges, way, scale):
             d = np.array([1.0, 0])
             k = float(np.median([q[2] for q in line]))
             shift = float(np.median([q[3] * np.sign(q[1][0]) for q in line]))
-        turn = np.eye(2) + (k - 1) * np.outer(d, d)
+        turn = np.eye(2) + (k - 1) * share * np.outer(d, d)
         out.append([(s - mid) @ turn + mid + shift * d for s in c])
     return out
 
@@ -666,7 +673,7 @@ def reweigh(contours, inlay, change, heights, scale=1.0, quiet=(-1e9, 0), ring=N
         grown.append(eased(c, new, scale))
     grown = iter(grown)
     stones = [c for c, i in zip(contours, inlay) if i == "in"]
-    stones = iter(set_in_line(stones, edges, way, scale))
+    stones = iter(set_in_line(stones, edges, way, scale, change.stones))
     out = [next(grown) if not i else next(stones) if i == "in" else None for i in inlay]
     k = np.array([change.wide, 1])
     out = [c and [s * k for s in c] for c in out]
