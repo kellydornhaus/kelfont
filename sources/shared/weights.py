@@ -95,6 +95,7 @@ class Edges:
     """Flattened contours that answer how far it is to the next edge."""
 
     def __init__(self, contours):
+        self.contours = contours
         a, b, key = [], [], []
         for i, c in enumerate(contours):
             for j, s in enumerate(c):
@@ -602,15 +603,18 @@ def set_in_line(stones, edges, way, scale, share=1):
         if not p:
             out.append(c)
             continue
-        mid, d, k, shift = p
+        mid, d, k, shift, a = p
         if abs(d[0]) > 0.99:
             line = [
                 q for q in places if q and abs(q[1][0]) > 0.99 and abs(q[0][0] - mid[0]) < 5 * scale
             ]
-            d = np.array([1.0, 0])
+            d, a = np.array([1.0, 0]), np.array([0, 1.0])
             k = float(np.median([q[2] for q in line]))
             shift = float(np.median([q[3] * np.sign(q[1][0]) for q in line]))
-        turn = np.eye(2) + (k - 1) * share * np.outer(d, d)
+        # across the stroke only: what lies on its middle line stays there
+        side = right(a)
+        slim = 0.7 if abs(a[0]) > 0.3 else 1
+        turn = np.eye(2) + (k - 1) * share * slim * np.outer(side, side)
         out.append([(s - mid) @ turn + mid + shift * d for s in c])
     return out
 
@@ -649,7 +653,11 @@ def placed(c, edges, way, scale):
 
     a, b = at(qa), at(qb)
     k, shift = 1 + (a - b) / t, (a * db + b * da) / t
-    return mid, d, k, shift
+    run = [along(edges.contours[i][s], u) for i, s, u in (qa, qb)]
+    run = unit(run[0] + run[1] * np.sign(run[0] @ run[1]))
+    if abs(run @ right(d)) < 0.7:
+        run = right(d)
+    return mid, d, k, shift, run
 
 
 def reweigh(contours, inlay, change, heights, scale=1.0, quiet=(-1e9, 0), ring=None, by_hand=()):

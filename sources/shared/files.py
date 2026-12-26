@@ -178,7 +178,7 @@ GAPS = {  # serifs side by side keep a little more room in the heavy weights
 }  # fmt: skip
 BY_HAND = {
     ("Keldom", "five", False): [(362, 739, -19, 6), (232, 616, 3, 0)],
-    ("Keldom", "Q.sword", True): [(1178, 398, -58, 90)],
+    ("Keldom", "Q.sword", True): [(1258, 700, None, 45), (1226, 700, None, 45), (1178, 398, -58, 90)],
     ("Keldom", "H_E", False): [(1114, 1400, 26, 0), (1129, 1399, 26, 0), (1142, 1398, 20, 0), (1114, 0, 26, 0), (1129, 0, 26, 0), (1141, 2, 20, 0)],
     ("Keldom", "g", True): [(1121, 423, 30, 0), (1121, 459, 30, None), (810, 459, -24, None), (810, 423, -24, 0), (1137, 405, 30, 0), (1137, 459, 30, None), (814, 459, -24, None), (814, 405, -24, 0)],
     ("Keldom", "F_F", True): [(940, 539, -60, None), (988, 539, -48, None), (988, 833, -48, None), (940, 833, -60, None), (942, 539, -60, None), (974, 539, -50, None), (974, 833, -50, None), (942, 833, -60, None)],
@@ -190,15 +190,19 @@ BY_HAND = {
     ("Keldom", "z", True): [(924, 888, 32, None), (924, 920, 40, None), (924, 1020, 36, 0), (4, 0, -36, 0), (4, 132, -32, None), (4, 100, -40, None)],
     ("Keldom", "seven", True): [(1088, 1248, 60, None), (1088, 1284, 55, None), (1088, 1400, 57, 0)],
     ("Keldom", "J", True): [(359, 92, -62, None), (360, 128, -58, None)],
+    ("Keldom", "j", True): [(270, 112, -44, None), (271, 80, -46, None)],
     ("Keldom", "k", True): [(410, 473, 38, 90), (410, 730, 38, 0), (469, 966, 38, None), (469, 1020, 38, 0), (386, 446, 38, 95), (386, 730, 38, 0), (442, 984, 38, None), (442, 1020, 38, 0)],
     ("Keldom", "r.sword", True): [(533, 408, 26, -23), (563, 413, 26, -23), (592, 408, 26, -23), (509, 408, 22, -18), (539, 413, 22, -18), (568, 408, 22, -18)],
     ("Keldom", "at", True): [(1058, 274, -30, 15), (1058, 236, -30, 0)],
     ("Keldal", "onehalf", False): [(538, 58, -3, -3), (654, 58, None, -3)],
+    ("Keldom", "q.sword", True): [(934, 510, None, 35)],
+    ("Keldal", "joinOO", True): [(x, y, None, d) for x in (570, 562) for y, d in ((119, -8), (108, -8), (641, 8), (652, 8))],
+    ("Keldal", "joinoo", True): [(442, 81, None, -5), (442, 471, None, 5)],
     ("Keldom", "R.sword", True): [(655, 560, 35, None), (696, 567, 35, -27), (736, 560, 35, -27)],
     ("Keldom", "b", True): [(870, 558, 60, 8)],
     ("Keldom", "K", True): [(486, 623, 46, 110), (559, 1340, 46, None), (488, 597, 46, 110), (488, 990, 46, 0), (558, 1360, 46, None), (558, 1400, 46, 0)],
     ("Keldom", "m_e", True): [(1211, 739, None, -75), (1211, 730, None, -75)],
-    ("Keldom", "ampersand", True): [(1251, 333, 6, 60)],
+    ("Keldom", "ampersand", True): [(100, 113, -48, -20), (268, 15, -30, -9), (1251, 333, 6, 60)],
     ("Keldom", "sterling", True): [(125, 128, -16, None), (413, 558, -47, None), (698, 558, 45, None), (698, 540, 45, None), (696, 692, 46, None), (414, 540, -44, None)],
     ("Keldom", "braceleft", True): [(132, y, -5, 0) for y in (697, 685, 615, 603)] + [(80, 650, -5, 0)],
     ("Keldom", "braceright", True): [(546, y, 5, 0) for y in (697, 685, 615, 603)] + [(598, 650, 5, 0)],
@@ -447,10 +451,14 @@ def drawn(job):
     ]
     if name.endswith(".word") and change.up > 0:
         cs = spread(cs, 120 * change.up * family.scale / 2)
+    if name in ("R.sword", "r.sword") and change.up > 0:
+        # the sword keeps clear of the foot
+        dx = 40 * change.up * family.scale
+        cs = [[s + (dx, 0) for s in c] if k == "blade" else c for c, k in zip(cs, kinds)]
     if name in ("L_a", "L_A") and change.up > 0:
         # the small A keeps clear of the stem of the L
         x = max(contours, key=area)[0][0][0] + 200 * family.scale
-        off = 45 * change.up * family.scale
+        off = 75 * change.up * family.scale
         cs = [
             [s + (off, 0) for s in c] if flat(o)[:, 0].min() > x else c
             for c, o in zip(cs, contours)
