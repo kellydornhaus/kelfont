@@ -91,6 +91,19 @@ class Special(unittest.TestCase):
                     gap = np.hypot(*(a[:, None] - b - (wide[-2], 0)).T).min()
                     self.assertGreater(gap, 9, (style, tag, text))
 
+    def test_stones_stay_few(self):
+        for style in ("Thin", "Regular", "Black"):
+            font, _ = files("Kelblok", style)
+            for text, most in (("E5698e0&", 2), ("Ww", 3)):
+                for n in shape("Kelblok", text, style, ss04=1)[0]:
+                    turns = [
+                        np.sum(c[:, 0] * np.roll(c[:, 1], -1))
+                        - np.sum(c[:, 1] * np.roll(c[:, 0], -1))
+                        for c in map(np.array, lines(font, n))
+                    ]
+                    stones = sum(t < 0 for t in turns)
+                    self.assertEqual(stones, most, (style, n))
+
     def test_faces(self):
         names, _ = shape("Kelblop", "Oo0", ss05=1)
         self.assertEqual({n.split(".")[1] for n in names}, {"face"})
