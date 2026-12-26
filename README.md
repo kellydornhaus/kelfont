@@ -4,6 +4,8 @@ Font families by Kelly Dornhaus Games LLC, licensed under the [SIL Open Font Lic
 
 ## Families
 
+- **Kellegg** — Warm, rounded letters shaped like eggs, in five weights. [Build every file](sources/kellegg/README.md)
+- **Kelfi** — Wide, smooth and very readable science fiction letters, in six weights. [Build every file](sources/kelfi/README.md)
 - **Kelblok** — A bold, geometric display typeface with a blocky structure and subtly rounded corners
 - **Kelblop** — A bold, geometric display typeface with rounded forms and a friendly character
 - **Keldom** — Broad capitals with a band of jewels. [Build Display and Text](sources/keldom/README.md)

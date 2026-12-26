@@ -1,1 +1,6 @@
 *.DS_Store
+.venv/
+__pycache__/
+sources/kellegg/fonts/
+sources/kellegg/shots/
+sources/kelfi/build/

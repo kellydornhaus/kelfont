@@ -26,11 +26,17 @@ class Release(unittest.TestCase):
         for family, styles in [("Kellegg", weights), ("Kelfi", ["Light", *weights])]:
             folder = Path("ofl") / family.lower()
             self.assertTrue((Path("sources") / family.lower() / "build.py").is_file())
-            self.assertIn("Copyright 2026 Kelly Dornhaus", (folder / "OFL.txt").read_text())
+            self.assertIn(
+                "Copyright 2026 Kelly Dornhaus", (folder / "OFL.txt").read_text()
+            )
             metadata = (folder / "METADATA.pb").read_text()
             names = {f"{family}[wght].{ext}" for ext in ("ttf", "woff2")}
             for style in styles:
                 self.assertIn(f"{family}-{style}.ttf", metadata)
                 names |= {f"{family}-{style}.{ext}" for ext in ("otf", "ttf", "woff2")}
-            files = {p.name for ext in ("otf", "ttf", "woff2") for p in folder.glob("*." + ext)}
+            files = {
+                p.name
+                for ext in ("otf", "ttf", "woff2")
+                for p in folder.glob("*." + ext)
+            }
             self.assertEqual(files, names)
