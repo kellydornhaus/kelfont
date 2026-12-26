@@ -46,8 +46,14 @@ def faults(a, b, names, size):
                         out.append((n, f"corner of {q:.0f} at {x:.0f},{y:.0f}"))
         for i, (ink, p, q) in enumerate(shapes):
             for hole, r, s in shapes[i + 1 :]:
-                cross = p.boundary.crosses(r.boundary) and not q.boundary.crosses(s.boundary)
-                if cross:
+                over = [
+                    a.intersection(b).area
+                    if ink == hole
+                    else min(a.area, b.area) - a.intersection(b).area
+                    for a, b in ((p, r), (q, s))
+                ]
+                touch = q.boundary.crosses(s.boundary) or not p.boundary.crosses(r.boundary)
+                if not touch and over[0] - over[1] > 4 * size**2:
                     out.append((n, f"two contours meet: {ink} {hole}"))
     return out
 

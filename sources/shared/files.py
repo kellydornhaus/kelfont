@@ -161,7 +161,7 @@ CALM |= dict.fromkeys(
 CALM |= dict.fromkeys(["germandbls", "Germandbls", "uni1E9E"], 0.55)
 CALM |= dict.fromkeys(["L_a", "L_A"], 0.7)
 CALM |= dict.fromkeys(["S_T", "s_t", "M_E", "m_e", "F_F", "f_f", "L_o", "L_O"], 0.8)
-CALM |= dict.fromkeys(["O_O", "o_o", "joinOO", "joinoo"], 0.75)
+CALM |= dict.fromkeys(["O_O", "o_o", "joinOO", "joinoo"], 0.65)
 CALM |= dict.fromkeys(["M.arch", "m.arch", "W.arch", "w.arch"], 0.85)
 CALM |= dict.fromkeys(["braceleft", "braceright"], 0.25)
 CALM |= dict.fromkeys(["four.sups", "four.dnom", "uni2074"], 0.75)
@@ -180,10 +180,10 @@ BY_HAND = {
     ("Keldom", "five", False): [(362, 739, -19, 6), (232, 616, 3, 0)],
     ("Keldom", "Q.sword", True): [(1178, 398, -58, 90)],
     ("Keldom", "H_E", False): [(1114, 1400, 26, 0), (1129, 1399, 26, 0), (1142, 1398, 20, 0), (1114, 0, 26, 0), (1129, 0, 26, 0), (1141, 2, 20, 0)],
-    ("Keldom", "g", True): [(1137, 405, 30, 0), (1137, 459, 30, None), (814, 459, -24, None), (814, 405, -24, 0)],
+    ("Keldom", "g", True): [(1121, 423, 30, 0), (1121, 459, 30, None), (810, 459, -24, None), (810, 423, -24, 0), (1137, 405, 30, 0), (1137, 459, 30, None), (814, 459, -24, None), (814, 405, -24, 0)],
     ("Keldom", "F_F", True): [(940, 539, -60, None), (988, 539, -48, None), (988, 833, -48, None), (940, 833, -60, None), (942, 539, -60, None), (974, 539, -50, None), (974, 833, -50, None), (942, 833, -60, None)],
     ("Keldom", "M_E", True): [(1612, 1064, -42, -120), (1614, 990, -38, -150), (1585, 1120, -48, -130), (1592, 990, -53, -95)],
-    ("Keldom", "question", True): [(381, 378, None, 10), (607, 378, None, 10)],
+    ("Keldom", "question", True): [(396, 378, None, 12), (592, 378, None, 12), (381, 378, None, 10), (607, 378, None, 10)],
     ("Keldal", "g", True): [(525, 249, 15, 0), (525, 259, 15, None), (318, 259, -10, None), (318, 196, -10, -4), (331, 196, -7, -4), (318, 178, -10, -4), (331, 178, -7, -4)],
     ("Keldal", "joinME", True): [(522, 744, -16, -4), (522, 16, -9, 4)],
     ("Keldom", "Z", True): [(1240, 1248, 45, None), (1240, 1284, 50, None), (1240, 1400, 48, 0), (4, 0, -48, 0), (4, 152, -45, None), (4, 116, -50, None)],
@@ -191,15 +191,18 @@ BY_HAND = {
     ("Keldom", "seven", True): [(1088, 1248, 60, None), (1088, 1284, 55, None), (1088, 1400, 57, 0)],
     ("Keldom", "J", True): [(359, 92, -62, None), (360, 128, -58, None)],
     ("Keldom", "k", True): [(410, 473, 38, 90), (410, 730, 38, 0), (469, 966, 38, None), (469, 1020, 38, 0), (386, 446, 38, 95), (386, 730, 38, 0), (442, 984, 38, None), (442, 1020, 38, 0)],
+    ("Keldom", "r.sword", True): [(533, 408, 26, -23), (563, 413, 26, -23), (592, 408, 26, -23), (509, 408, 22, -18), (539, 413, 22, -18), (568, 408, 22, -18)],
+    ("Keldom", "at", True): [(1058, 274, -30, 15), (1058, 236, -30, 0)],
+    ("Keldal", "onehalf", False): [(538, 58, -3, -3), (654, 58, None, -3)],
     ("Keldom", "R.sword", True): [(655, 560, 35, None), (696, 567, 35, -27), (736, 560, 35, -27)],
     ("Keldom", "b", True): [(870, 558, 60, 8)],
     ("Keldom", "K", True): [(486, 623, 46, 110), (559, 1340, 46, None), (488, 597, 46, 110), (488, 990, 46, 0), (558, 1360, 46, None), (558, 1400, 46, 0)],
     ("Keldom", "m_e", True): [(1211, 739, None, -75), (1211, 730, None, -75)],
     ("Keldom", "ampersand", True): [(1251, 333, 6, 60)],
-    ("Keldom", "sterling", True): [(698, 540, 45, None), (696, 692, 46, None), (414, 540, -44, None)],
+    ("Keldom", "sterling", True): [(125, 128, -16, None), (413, 558, -47, None), (698, 558, 45, None), (698, 540, 45, None), (696, 692, 46, None), (414, 540, -44, None)],
     ("Keldom", "braceleft", True): [(132, y, -5, 0) for y in (697, 685, 615, 603)] + [(80, 650, -5, 0)],
     ("Keldom", "braceright", True): [(546, y, 5, 0) for y in (697, 685, 615, 603)] + [(598, 650, 5, 0)],
-    ("Keldom", "a", True): [(295, 189, 53, None)],
+    ("Keldom", "a", True): [(270, 205, 54, None), (295, 189, 53, None)],
     ("Keldal", "k.tail", True): [(187, 166, None, -8), (234, 199, -3, -6), (236, 202, -3, -6)],
     ("Keldal", "two", False): [(373, 123, None, -4), (128, 123, -9, -4)],
     ("Keldal", "R", True): [(592, 0, -24, 0), (431, 346, 8, 0), (668, 0, 8, 0), (668, 14, 8, 4)],
@@ -372,6 +375,8 @@ def drawn(job):
     change = replace(change, up=change.up * calm, level=change.level * calm)
     if change.up > 0 and family.name == "Keldom" and re.match(r"(S|s|S_T|s_t|dollar)\b", name):
         change = replace(change, stones=0.4)  # the row of jewels is tight on this bend
+    elif name == "Euro" and family.name == "Keldal":
+        change = replace(change, stones=0.3)
     elif change.up < 0 and family.name == "Keldal":
         change = replace(change, stones=1.4)  # or the walls beside them get too thin
     if raised(name):
@@ -389,6 +394,16 @@ def drawn(job):
     if name.split(".")[0] in ("slash", "fraction", "backslash"):
         cs = [broader(c, change) for c in contours]
         return [[s + (side, 0) for s in c] for c in cs], advance * change.wide + 2 * side
+    if family.name == "Keldom" and re.match(
+        r"(hyphen|endash|emdash|uni00AD|uni2010|uni2011)\b", name
+    ):
+        out = []
+        for c in contours:
+            y = flat(c)[:, 1]
+            mid = (y.min() + y.max()) / 2
+            k = np.array([change.wide, 1 + 0.75 * change.up])
+            out.append([(s - (0, mid)) * k + (side, mid) for s in c])
+        return out, advance * change.wide + 2 * side
     if COMMA.match(name):
         cs = [swollen(c, change, family.scale, 0.75) for c in contours]
         return [[s + (side, 0) for s in c] for c in cs], advance * change.wide + 2 * side
@@ -426,7 +441,10 @@ def drawn(job):
         by_hand(family.name, name, change.up > 0),
     )
     done = dict(zip(rest, done)) | wavy
-    cs = [done[i] if i in done else swollen(c, change, family.scale) for i, c in enumerate(cs)]
+    share = 0.35 if name.startswith("question") else 0.55
+    cs = [
+        done[i] if i in done else swollen(c, change, family.scale, share) for i, c in enumerate(cs)
+    ]
     if name.endswith(".word") and change.up > 0:
         cs = spread(cs, 120 * change.up * family.scale / 2)
     if name in ("L_a", "L_A") and change.up > 0:
