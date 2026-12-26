@@ -188,6 +188,8 @@ class Special:
         return shapes.shine(
             self.g[n], {100: 36, 400: 58, 900: 64}, {100: 17, 400: 34, 900: 38},
             {100: 130, 400: 130, 900: 130}, {100: 19, 400: 34, 900: 38},
+            [(k, True, 0.8) for k in (1, 0.7, 0.5)] if n == "two" else None,
+            0.9 if n in "XYxS" else 0.35,
         )  # fmt: skip
 
     def dripping(self, n):
@@ -202,17 +204,20 @@ class Special:
                 if wide > 6.4:
                     size = (1.0, 0.4) if r[0] > 0.5 else (0.5, 1.1)
                     return [(0, k, v) for k, v in zip((0.05, 0.95), size)]
-                return [(0, 0.3 + 0.4 * r[0], 1.0)]
+                return [(0, 0.25 + 0.5 * r[0], 0.42 if n == "i" else 1.0)]
             size = (1.0, 0.45, 0.75) if r[2] > 0.5 else (0.5, 1.0, 0.65)
             return [(k, 0.2 + 0.6 * r[k], size[k]) for k in range(min(feet, 3))]
 
-        return shapes.tongues(
+        if n in "Vv":
+            want = lambda *_: [(0, 0.5, 1.0)]
+        out = shapes.tongues(
             self.g[n],
             want,
             {100: 21, 400: 33, 900: 36},
             {100: 150, 400: 150, 900: 150},
             (20, 30, 40) if n in ("exclam", "question") else (46, 60, 34, 76, 20),
         )
+        return roomy(out, dict.fromkeys(out, 15)) if out and n in "ij" else out
 
     def bounced(self, n, way):
         g = self.g[n]
@@ -252,10 +257,10 @@ class Special:
             deep = tall * 0.125
             smile = corner(
                 [
-                    (x - m, low + t * 0.5, -160, -58),
+                    (x - m, low + t * 0.5, 158, -60),
                     (x, low - deep, 0),
-                    (x + m, low + t * 0.5, 58, 160),
-                    (x, low - deep + t * 1.45, 180),
+                    (x + m, low + t * 0.5, 60, 202),
+                    (x, low - deep + t * 1.25, 180),
                 ],
                 True,
             )
@@ -332,13 +337,19 @@ class Special:
             k = min(range(len(cs)), key=lambda i: W.area(cs[i]))
             lo, hi = W.box([cs[k]])
             x = (lo[0] + hi[0]) / 2
-            more = {100: 1, 400: 1.2, 900: 1.42}[w]  # a wider hole for the slash
-            cs[k] = [np.stack([x + (s[:, 0] - x) * more, s[:, 1]], 1) for s in cs[k]]
+            wider = {100: 0, 400: 44, 900: 74}[w]  # a wider hole for the slash
+
+            def move(s):
+                k = np.clip((s[:, 0] - x) / 30 + 0.5, 0, 1)
+                return s + np.stack([k * wider, 0 * k], 1)
+
+            cs = [[move(s) for s in c] for c in cs]
             lo, hi = W.box([cs[k]])
-            t = {100: 58, 400: 56, 900: 54}[w]
+            t = {100: 58, 400: 74, 900: 78}[w]
             x0, x1 = lo[0] - t * 0.3, hi[0] + t * 0.3
             y0, y1 = lo[1] + (hi[1] - lo[1]) * 0.17, hi[1] - (hi[1] - lo[1]) * 0.17
-            return [*cs, tube([(x0, y0), (x1, y1)], t, 0, False)], g[w][1]
+            line = tube([(x0, y0), (x1, y1)], t, 0, False)
+            return [*cs, line], g[w][1] + wider
 
         return Glyph({w: f(w) for w in g})
 
@@ -389,7 +400,7 @@ class Special:
 HOLES = {*"ABDOPQRabdegopq", "zero", "four", "six", "eight", "nine", "ampersand"}
 STONES = {100: 17, 400: 26, 900: 28}
 ONCE = ("i", "l", "I", "exclam", "one", "j", "r", "t", "f")
-CRACK = {100: 38, 400: 56, 900: 60}
+CRACK = {100: 42, 400: 56, 900: 60}
 FOOT = {100: 96, 400: 96, 900: 92}
 
 

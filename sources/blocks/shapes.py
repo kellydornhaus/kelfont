@@ -6,7 +6,7 @@ from itertools import pairwise
 import numpy as np
 
 import weights as W
-from kit import Glyph, crossings
+from kit import Glyph
 from signs import corner
 
 
@@ -264,31 +264,45 @@ def pill(points, thick, hole=False):
     return corner([*go, (*tip1, ways[-1] + 90), *come, (*tip0, ways[0] - 90)], hole)
 
 
-def drop(contours, x, a, long, span, narrow):
+def drop(contours, x, a, long, span):
     """A drip under (x, the floor there): a flowing neck and a round end."""
     y = floor(contours, x)
     l, r = (floor(contours, k) for k in span)
     l, r = (y if v is None or abs(v - y) > 2.2 * a else v for v in (l, r))
+
+    def slope(k, at, way):  # it leaves the letter along the letter's own edge
+        v = floor(contours, k + 4 * way)
+        if v is None or abs(v - at) > 16:
+            return 8
+        return float(np.clip(np.degrees(np.arctan2(at - v, 4)), 8, 58))
+
+    out, back_ = -slope(span[0], l, 1), slope(span[1], r, -1)
     b = a * 1.3
-    neck = y - long * (0.62 if narrow else 0.45)
+    neck = y - long * 0.45
     low = [(x - b, y - long, -90), (x, y - long - b, 0), (x + b, y - long, 90)]
     top = [(span[1], r + a, 90, 180), (span[0], l + a, 180, -90)]
-    if narrow:  # a slim foot rounds off and flows into its drip
-        h0, h1 = x - span[0], span[1] - x
-        d = min(0.3 * long, 0.75 * min(h0, h1))
-        go = [(span[0], l + 1, -90), (x - h0 * 0.62, l - d, -38), (x - a, neck, -90)]
-        come = [(x + a, neck, 90), (x + h1 * 0.62, r - d, 38), (span[1], r + 1, 90)]
-        return corner([*go, *low, *come, *top])
-    go = [(span[0], l + 1, 90, -12), (x - a, neck, -90)]
-    come = [(x + a, neck, 90), (span[1], r + 1, 12, 90)]
+    go = [(span[0], l + 1, 90, out), (x - a, neck, -90)]
+    come = [(x + a, neck, 90), (span[1], r + 1, back_, 90)]
     return corner([*go, *low, *come, *top])
 
 
 def floor(contours, x):
     """The lowest ink above a spot on the baseline."""
-    turned = [[s[:, ::-1] for s in c] for c in contours]
-    ys = sorted(crossings(turned, x + 0.37))
-    return ys[0] if ys else None
+    v = floors(contours, np.array([x]))[0]
+    return v if v < 1e4 else None
+
+
+def floors(contours, xs):
+    """floor() for many spots; 1e4 where there is no ink."""
+    low = np.full(len(xs), 1e4)
+    for c in contours:
+        p = W.flat(c)
+        q = np.roll(p, -1, 0)
+        over = (p[None, :, 0] <= xs[:, None]) != (q[None, :, 0] <= xs[:, None])
+        run = np.where(p[:, 0] == q[:, 0], 1, q[:, 0] - p[:, 0])
+        y = p[:, 1] + (xs[:, None] - p[:, 0]) * (q[:, 1] - p[:, 1]) / run
+        low = np.minimum(low, np.where(over, y, 1e4).min(1))
+    return low
 
 
 def tongues(g, want, a, long, heights=(46, 60, 34, 76, 20)):
@@ -306,21 +320,29 @@ def tongues(g, want, a, long, heights=(46, 60, 34, 76, 20)):
     for w, f in feet.items():
         feet[w] = sorted(sorted(f, key=lambda r: r[0] - r[1])[:n])
     out = {w: (list(cs), wide) for w, (cs, wide) in g.items()}
-    slim = [min((feet[w][k][1] - feet[w][k][0]) / a[w] for w in g) for k in range(n)]
-    for foot, share, size in want(
-        n, min((q - p) / a[w] for w in g for p, q in feet[w])
-    ):
-        narrow = slim[foot] < 6.4
+    slim = min((q - p) / a[w] for w in g for p, q in feet[w])
+    for foot, share, size in want(n, slim):
         for w in g:
             lo, hi = feet[w][foot]
-            edge_ = min(1.8 * a[w], (hi - lo) / 2)
+            flat = level(g[w][0], lo, hi)
+            if flat[1] - flat[0] > a[w] * 2.8:
+                lo, hi = flat
+            t = min(a[w] * (0.7 + 0.42 * size), (hi - lo) * 0.27)
+            edge_ = min(1.8 * t, (hi - lo) / 2)
             x = lo + edge_ + (hi - lo - 2 * edge_) * share
-            span = x - 1.75 * a[w], x + 1.75 * a[w]
-            if narrow:
-                x, span = (lo + hi) / 2, (lo + 3, hi - 3)
-            thick_ = a[w] * (1 if narrow else 0.7 + 0.42 * size)
-            out[w][0].append(drop(g[w][0], x, thick_, long[w] * size, span, narrow))
+            h = min(1.95 * t, edge_ - 1)
+            out[w][0].append(drop(g[w][0], x, t, long[w] * size, (x - h, x + h)))
     return Glyph(out)
+
+
+def level(contours, lo, hi):
+    """The part of a foot that runs level or nearly so, without its corners."""
+    xs = np.arange(lo - 30, hi + 30, 3)
+    ys = floors(contours, xs)
+    low = ys[(xs > lo) & (xs < hi)].min()
+    near = xs[(ys < low + 0.36 * (hi - lo)) & (np.abs(np.gradient(ys)) < 2.4)]
+    near = near[(near > lo - 30) & (near < hi + 30)]
+    return (near[0] + 2, near[-1] - 2) if len(near) > 2 else (lo, hi)
 
 
 def pairs(xs):
@@ -339,10 +361,10 @@ TRIES += [(1, False, 0.3), (0.6, False, 0.3), (0.4, True, 0.3), (0.3, True, 0.2)
 TRIES += [(0.45, False, 0.1), (0.3, False, 0.1), (0.2, False, 0.1)]
 
 
-def shine(g, inset_, thick, long, dot):
+def shine(g, inset_, thick, long, dot, tries=None, lean=0.35):
     """A bright line and a dot along the upper left edge, inside the letter."""
     _, y0, _, y1 = g.box(400)
-    for share, top, high in TRIES:
+    for share, top, high in tries or TRIES:
         best = None
         for ci, c in enumerate(g[400][0]):
             if W.area(c) < 0:
@@ -354,7 +376,7 @@ def shine(g, inset_, thick, long, dot):
                     p, _, n, _ = edge(g, ci, i, t)[400]
                     if p[1] < y0 + high * (y1 - y0):
                         continue
-                    if n[1] > 0.35 or n[0] < (-0.25 if top else 0.35):
+                    if n[1] > lean or n[0] < (-0.25 if top else 0.35):
                         continue
                     if (
                         p[0] > min(g.edges(400, p[1] - 0.7), default=1e9) + 30

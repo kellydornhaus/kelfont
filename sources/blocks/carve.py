@@ -40,7 +40,7 @@ LINES = {
     "X": "8,0 50,50 92,100; 8,100 50,50+; 50,50+ 92,0",
     "Y": "8,100 50,44 50,0; 92,100 50,44+",
     "Z": "3,94 92,94 8,6 100,6",
-    "ampersand": "64,80 64,93 26,90 18,70 34,53 13,34 22,12 45,7 82,12 86,43+; 34,53+ 99,43",
+    "ampersand": "64,80 64,93 26,90 18,70 34,53 13,34 22,12 45,7 82,12 86,72; 34,53+ 84,44+",
     "question": "4,80 50,94 92,75 45,45 45,28",
     "exclam": "50,30 50,100",
     "a": "5,92 65,94 90,60 90,0; 90,48+ 18,45 8,20 22,4 90,28+",
@@ -53,7 +53,7 @@ LINES = {
     "h": "8,0 8,100; 8,66+ 62,68 90,50 90,0",
     "i": "50,0 50,72",
     "j": "80,78 82,20 60,5 5,8",
-    "k": "8,0 8,100; 8,30+ 92,70; 40,42+ 92,0",
+    "k": "8,0 8,100; 16,35+ 92,70; 56,33+ 92,0",
     "l": "50,0 50,100",
     "m": "6,0 6,100; 6,92+ 28,93 49,84 49,0; 49,84+ 78,93 93,84 93,0",
     "n": "8,0 8,100; 8,92+ 60,93 90,70 90,0",
@@ -83,7 +83,7 @@ LINES = {
 WIDE = {100: 19, 400: 40, 900: 44}
 END = {100: 30, 400: 62, 900: 70}  # solid stone past an open end
 NEED = {100: 36, 400: 58, 900: 66}  # stone on both sides of a corner
-GAP = {100: 34, 400: 50, 900: 54}  # from the middle of the line it meets
+GAP = {100: 34, 400: 56, 900: 66}  # from the middle of the line it meets
 
 
 def middle(contours, a, b, m):
@@ -113,6 +113,84 @@ def middle(contours, a, b, m):
     return good.mean(0), u
 
 
+def rooms(contours, spots):
+    """room() for many points at once."""
+    turns, near = np.zeros(len(spots)), np.full(len(spots), 1e9)
+    for c in contours:
+        q = W.flat(c)[None] - spots[:, None]
+        n = np.roll(q, -1, 1)
+        k = q[..., 0] * n[..., 1] - q[..., 1] * n[..., 0]
+        turns += np.arctan2(k, (q * n).sum(-1)).sum(1)
+        d = n - q
+        t = np.clip(-(q * d).sum(-1) / np.maximum((d * d).sum(-1), 1e-9), 0, 1)
+        near = np.minimum(
+            near, np.hypot(*np.moveaxis(q + d * t[..., None], -1, 0)).min(1)
+        )
+    return np.where(turns > 3, near, -near)
+
+
+def centred(contours, spots, loop, w):
+    """The same line, moved until it leaves as much stone as it can on both sides."""
+    start = np.array(spots, float)
+    p, n = start.copy(), len(start)
+    share = np.linspace(0, 1, 9)[:, None]
+    want = UP[w] * 0.5
+
+    def cost(i):
+        total = 0.004 * ((p[i] - start[i]) ** 2).sum()
+        for a, b in ((i - 1, i), (i, i + 1)):
+            if not loop and (a < 0 or b >= n):
+                continue
+            a, b = p[a % n], p[b % n]
+            total += max(0, 80 - np.hypot(*(b - a))) ** 2
+            total += (
+                np.maximum(want - rooms(contours, a + (b - a) * share), 0) ** 2
+            ).mean()
+        return total
+
+    if n == 2 and not loop:  # one straight line keeps its way
+        u = W.left(W.unit(p[1] - p[0]))
+        lost = lambda k: (
+            (
+                np.maximum(
+                    want - rooms(contours, p[0] + (p[1] - p[0]) * share + u * k), 0
+                )
+                ** 2
+            ).mean()
+            + 0.004 * k * k
+        )
+        return list(p + u * min(np.arange(-30, 31, 1.5), key=lost))
+    ways = np.array([(np.cos(t), np.sin(t)) for t in np.arange(8) * np.pi / 4])
+    for step in (20, 12, 20, 12, 6, 6, 3, 1.5):
+        for i in range(n):
+            go = ways
+            if not loop and i in (0, n - 1):  # ends only move across
+                u = W.unit(p[i] - p[1 if i == 0 else n - 2])
+                go = np.array([W.left(u), -W.left(u)])
+            best = cost(i), p[i].copy()
+            here = p[i].copy()
+            for d in go:
+                p[i] = here + d * step
+                best = min(best, (cost(i), p[i].copy()), key=lambda k: k[0])
+            p[i] = best[1]
+    return list(p)
+
+
+def unfolded(side, spine):
+    """A side of the cut without the small knots inside sharp corners."""
+    side = [np.array(q, float) for q in side]
+    for i in range(1, len(side) - 2):
+        d = spine[i + 1] - spine[i]
+        if (side[i + 1] - side[i]) @ d > 1.5 * np.hypot(*d):
+            continue
+        a, u = side[i - 1], W.unit(spine[i] - spine[i - 1])
+        b, v = side[i + 2], W.unit(spine[i + 2] - spine[i + 1])
+        x = meet(a, u, b, v)
+        if x is not None:
+            side[i], side[i + 1] = x - u, x + v
+    return side
+
+
 def meet(p, u, q, v):
     k = cross(u, v)
     return p + u * cross(q - p, v) / k if abs(k) > 0.12 else None
@@ -121,16 +199,16 @@ def meet(p, u, q, v):
 def split(contours, x, a, b, w):
     """A corner cut across, so that enough stone stays all round the cut."""
 
-    def back_to(end):
-        u, far = W.unit(end - x), 0.47 * np.hypot(*(end - x))
-        best = 0, x + u * 3
-        for s in np.arange(3, min(far, 160), 4):
-            now = min(room(contours, x + u * s), NEED[w])
-            if now > best[0] + 0.5:
-                best = now, x + u * s
-        return best[1]
-
-    return back_to(a), back_to(b)
+    ua, ub = W.unit(a - x), W.unit(b - x)
+    far = 0.47 * min(np.hypot(*(a - x)), np.hypot(*(b - x)), 220)
+    share = np.linspace(0, 1, 7)[:, None]
+    best = -1e9, x + ua * 3, x + ub * 3
+    for s in np.arange(3, max(far, 4), 4):
+        p, q = x + ua * s, x + ub * s
+        now = min(rooms(contours, p + (q - p) * share).min(), NEED[w]) - s * 0.02
+        if now > best[0]:
+            best = now, p, q
+    return best[1:]
 
 
 def line(contours, points, ends, loop, w):
@@ -186,12 +264,37 @@ def moved(x, a, b, power=5):
     return x + ((q - p) * k[:, None]).sum(0) / k.sum()
 
 
-def drawn(g, name, w):
+def bent(g, name):
+    """The plan of a letter with a bend added where a long side needs one."""
+    parts = []
+    for part, light, heavy in zip(
+        LINES[name].split(";"), drawn(g, LINES[name], 100), drawn(g, LINES[name], 400)
+    ):
+        loop = light[1]
+        words = part.strip().lstrip("o").split()
+        n, out = len(words), []
+        for a, b, i in zip(words, [*words[1:], words[0]], range(n)):
+            out.append(a)
+            if n < 3 or (i == n - 1 and not loop) or "+" in a + b:
+                continue
+            size = [np.hypot(*(k[0][(i + 1) % n] - k[0][i])) for k in (light, heavy)]
+            if min(size) < 230:
+                continue
+            p, q = light[0][i], light[0][(i + 1) % n]
+            spots = p + (q - p) * np.linspace(0.12, 0.88, 13)[:, None]
+            if (UP[100] * 0.5 - rooms(g[100][0], spots)).max() > 9:
+                k = np.array([v.split(",") for v in (a, b)], float).mean(0)
+                out.append(f"{k[0]:.1f},{k[1]:.1f}")
+        parts.append(("o" if loop else "") + " ".join(out))
+    return "; ".join(parts)
+
+
+def drawn(g, plan, w):
     """The cuts: [(corners, loop, which ends meet another cut)]."""
     cs = g[w][0]
     x0, y0, x1, y1 = g.box(w)
     lines = []
-    for part in LINES[name].split(";"):
+    for part in plan.split(";"):
         loop = part.strip()[0] == "o"
         words = part.strip().lstrip("o").split()
         pts = [
@@ -200,14 +303,22 @@ def drawn(g, name, w):
         ]
         ends = "+" in words[0], "+" in words[-1]
         lines.append((line(cs, pts, ends, loop, w), loop, ends))
+    return meeting(cs, lines, w)
+
+
+def meeting(cs, lines, w):
+    """Lines that stop short of each other, in the middle of their strokes."""
     now = []
     for k, (spots, loop, ends) in enumerate(lines):
         others = [z[:2] for m, z in enumerate(lines) if m != k]
-        spots = list(spots)
+        spots = centred(cs, spots, loop, w)
+        far = 2 if len(spots) > 4 and not loop else 9  # a line may meet itself
         if ends[0] and not loop:
-            spots[0] = trimmed(spots[0], spots[1], others, w)
+            own = [*others, (spots[far:], False)]
+            spots[0] = trimmed(spots[0], spots[1], own, w)
         if ends[1] and not loop:
-            spots[-1] = trimmed(spots[-1], spots[-2], others, w)
+            own = [*others, (spots[:-far], False)]
+            spots[-1] = trimmed(spots[-1], spots[-2], own, w)
         now.append((spots, loop, ends))
     return now
 
@@ -225,16 +336,22 @@ def carve(g, name):
     if name not in LINES:
         return None
     out = Glyph()
-    heavy = drawn(g, name, 400)
+    plan = bent(g, name)
+    heavy = drawn(g, plan, 400)
     for w in g:
         cs, cuts = g[w][0], []
-        for spots, loop, ends in drawn(g, name, 100) if w == 100 else heavy:
-            if w == 900:
+        lines = drawn(g, plan, 100) if w == 100 else heavy
+        if w == 900:
+            lines = []
+            for spots, loop, ends in heavy:
                 spots = [moved(x, g[400], g[w]) for x in spots]
                 if not loop and not ends[0]:
                     spots[0] = reach(cs, spots[0], spots[1], w)
                 if not loop and not ends[1]:
                     spots[-1] = reach(cs, spots[-1], spots[-2], w)
+                lines.append((spots, loop, ends))
+            lines = meeting(cs, lines, w)
+        for spots, loop, _ in lines:
             ring = [spots[-1], *spots, spots[0]] if loop else spots
             inner = [
                 p
@@ -243,11 +360,16 @@ def carve(g, name):
             ]
             if loop:
                 left, right = offset([inner[-1], *inner, inner[0]], WIDE[w])
+                ring = [inner[-1], *inner, inner[0]]
+                k = [np.array(q, float) for q in [*ring, inner[1]]]
+                left, right = (unfolded([*z, z[2]], k)[:-1] for z in (left, right))
                 a, b = polygon(left[1:-1]), polygon(right[1:-1])
                 a, b = (a, b) if W.area(a) > W.area(b) else (b, a)
                 cuts += [back(a), b]
             else:
                 left, right = offset([spots[0], *inner, spots[-1]], WIDE[w])
+                k = [spots[0], *inner, spots[-1]]
+                left, right = unfolded(left, k), unfolded(right, k)
                 cuts.append(polygon(right + left[::-1], 0, True))
         out[w] = [*cs, *cuts], g[w][1]
     return out

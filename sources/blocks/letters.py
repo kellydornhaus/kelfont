@@ -38,6 +38,9 @@ LITTLE = {
     "asciitilde",
 }  # these take a third of the growth
 
+# The bar of & stands out as clearly as in Regular.
+STUB = {"Kelblok": (680, 700, 18), "Kelblop": (645, 672, 20)}
+
 # Room added across the counters of the heaviest weight: from, to, how much.
 EVEN = {("Kelblop", "E"): (6, 9)}  # small pieces of one edge, made straight
 OPEN = {
@@ -93,7 +96,9 @@ def one(job):
             s[:, 1] = a[1] + (b[1] - a[1]) * (s[:, 0] - a[0]) / (b[0] - a[0])
     new, wide = W.fit(contours, new, wide, W.MASTERS[w])
     if w == 900 and name in OPEN.get(family, {}):
-        return opened(new, wide, OPEN[family][name])
+        new, wide = opened(new, wide, OPEN[family][name])
+    if w == 900 and name == "ampersand":
+        new, wide = opened(new, wide, STUB[family])
     return new, wide
 
 
