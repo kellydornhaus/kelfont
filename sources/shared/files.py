@@ -165,7 +165,7 @@ CALM |= dict.fromkeys(["L_a", "L_A"], 0.7)
 CALM |= dict.fromkeys(["S_T", "s_t", "M_E", "m_e", "F_F", "f_f", "L_o", "L_O"], 0.8)
 CALM |= dict.fromkeys(["O_O", "o_o", "joinOO", "joinoo"], 0.65)
 CALM |= dict.fromkeys(["M.arch", "m.arch", "W.arch", "w.arch"], 0.85)
-CALM |= dict.fromkeys(["braceleft", "braceright"], 0.4)
+CALM |= dict.fromkeys(["braceleft", "braceright"], 0.25)
 CALM |= dict.fromkeys(["four.sups", "four.dnom", "uni2074"], 0.75)
 CALM |= dict.fromkeys(["one", "one.tnum", "seven", "four", "four.tnum", "seven.tnum"], 0.85)
 CALM |= dict.fromkeys(["Oslash", "oslash", "Hbar", "hbar", "yen", "cent"], 0.8)
@@ -202,7 +202,7 @@ BY_HAND = {
     ("Keldal", "joinLo", True): [(288, y, 9, None) for y in (341, 363)] + [(388, y, 24, None) for y in (341, 363)],
     ("Keldom", "L_o", True): [(576, 644, 12, None), (767, 644, 44, None)],
     ("Keldal", "K.tail", True): [(584, 6, 32, None)],
-    ("Keldal", "k.tail", False): [(431, 4, -3, None)],
+    ("Keldal", "k.tail", False): [(431, 4, 6, None)],
     ("Keldal", "joinoo", True): [(442, 81, None, -5), (442, 471, None, 5)],
     ("Keldom", "Oslash", True): [(482, 324, 24, 82), (1150, 1076, -24, -82), (485, 337, 18, 80), (1175, 1063, -18, -80)],
     ("Keldom", "oslash", True): [(899, 976, -16, 8), (911, 994, -15, 10), (980, 927, 24, 1), (988, 938, 16, -10), (900, 983, -20, 0), (1009, 917, 32, 1), (367, 243, 15, 66), (871, 777, -15, -66), (385, 272, 15, 73), (885, 748, -15, -73)],
@@ -215,6 +215,9 @@ BY_HAND = {
     ("Keldom", "S_T", True): [(1216, 367, 12, None), (1204, 367, 12, None)] + [(x, y, -46, None) for x, y in ((1301, 0), (1301, 60), (1293, 0), (1293, 40))],
     ("Keldom", "s_t", True): [(926, 267, 8, None)],
     ("Keldom", "section", True): [(901, 371, 22, 0), (903, 368, 22, 0), (954, 490, 22, None), (143, 959, -22, 0), (141, 962, -22, 0), (90, 840, -22, None), (695, 288, -20, -28)],
+    ("Keldal", "s", False): [(145, 443, -14, -9), (437, 165, -17, -9), (38, 409, 16, 9), (327, 114, 14, 9)],
+    ("Keldal", "S", False): [(163, 625, -16, -8), (572, 223, -21, -8), (40, 567, 19, 8), (437, 156, 17, 8)],
+    ("Keldal", "Eng", False): [(529, -9, 8, None), (491, -9, 8, None)],
     ("Keldom", "R.sword", True): [(655, 560, 35, None), (696, 567, 35, -27), (736, 560, 35, -27)],
     ("Keldom", "b", True): [(870, 558, 60, 8)],
     ("Keldom", "K", True): [(486, 623, 46, 110), (559, 1340, 46, None), (488, 597, 46, 110), (488, 990, 46, 0), (558, 1360, 46, None), (558, 1400, 46, 0)],
@@ -225,7 +228,7 @@ BY_HAND = {
     ("Keldom", "braceright", True): [(546, y, 5, 0) for y in (697, 685, 615, 603)] + [(598, 650, 5, 0)],
     ("Keldom", "a", True): [(270, 205, 54, None), (295, 189, 53, None)],
     ("Keldal", "k.tail", True): [(431, 4, 26, None), (187, 166, None, -8), (234, 199, -3, -6), (236, 202, -3, -6)],
-    ("Keldal", "two", False): [(373, 123, None, -4), (128, 123, -9, -4)],
+    ("Keldal", "two", False): [(128, 123, 5, -4), (35, 56, 0, -16), (373, 123, None, -4), (128, 123, -9, -4)],
     ("Keldal", "R", True): [(592, 0, -24, 0), (431, 346, 8, 0), (668, 0, 8, 0), (668, 14, 8, 4)],
     ("Keldal", "four", True): [(111, 248, 6, None)],
     ("Keldal", "ampersand", True): [(592, 180, 14, 13), (545, 234, -8, 29), (567, 304, -6, 5), (572, 338, -9, 0), (521, 260, 11, 11), (443, 145, -15, -13.5)],
@@ -316,6 +319,19 @@ def spread(contours, gap):
         ]
         dx = (mine[0] - (len(letters) - 1) / 2) * gap if mine else 0
         out.append([s + (dx, 0) for s in c])
+    return out
+
+
+def drops(cs, waves, change, family):
+    """The two strokes of a double accent grow from their middles and move apart."""
+    k = 1 + 0.4 * change.up
+    boxes = {i: (flat(cs[i]).min(0), flat(cs[i]).max(0)) for i in waves}
+    middle = np.mean([(lo[0] + hi[0]) / 2 for lo, hi in boxes.values()])
+    out = {}
+    for i, (lo, hi) in boxes.items():
+        mid = np.array([(lo[0] + hi[0]) / 2, lo[1]])
+        away = np.sign(mid[0] - middle) * (hi[0] - lo[0]) * (k - 1) / 2
+        out[i] = [(s - mid) * k + (mid[0] * change.wide + away, lo[1]) for s in cs[i]]
     return out
 
 
@@ -449,6 +465,12 @@ def drawn(job):
         change = replace(change, stones=0.3)
     elif change.up < 0 and family.name == "Keldal":
         change = replace(change, stones=1.4)  # or the walls beside them get too thin
+    if name in ("copyright", "registered", "degree", "currency"):
+        change = replace(change, wide=1)  # a circle stays a circle
+    if change.up < 0 and family.name == "Keldal" and re.match(r"(uni1E9E|[Gg]ermandbls)", name):
+        change = replace(change, up=change.up / calm, level=change.level / calm)
+    if change.up < 0 and family.name == "Keldal" and name == "k.tail":
+        change = replace(change, stones=2)
     if family.name == "Keldom" and name == "section":
         change = replace(change, up=change.up * 0.75, level=change.level * 0.75)
     if family.name == "Keldom" and name.split(".")[0] in FLARED:
@@ -487,10 +509,15 @@ def drawn(job):
     split = name in ("percent", "onequarter", "onehalf", "threequarters", "perthousand")
     if re.search("tilde|hungarumlaut", name.lower()):
         # these are too thin and close to change as much as a letter
-        share = 0.7 if "tilde" in name.lower() else 0.5
+        share = 0.7 if family.name == "Keldal" else 0.45
         waves = [k for k, c in enumerate(cs) if wave(c, family.scale)]
+        if "hungarumlaut" in name.lower() and len(cs) == 2:
+            waves = [0, 1]  # the accent alone
         less = replace(change, up=change.up * share, level=change.level * share)
-        wavy = {k: reweigh([cs[k]], [""], less, (), family.scale)[0] for k in waves}
+        if "tilde" in name.lower():
+            wavy = {k: reweigh([cs[k]], [""], less, (), family.scale)[0] for k in waves}
+        else:
+            wavy = drops(cs, waves, change, family)
     else:
         wavy = {}
     if split:
@@ -498,12 +525,15 @@ def drawn(job):
         wavy = {tall: broader(cs[tall], change, 0.55)}
     dots = [not k and dot(c, family.scale) for c, k in zip(cs, kinds)]
     rest = [i for i, d in enumerate(dots) if not d and i not in wavy]
-    if re.search("cedilla|ogonek", name):
-        quiet = (-2 * family.scale, 0.5)
+    if re.search("cedilla|ogonek|uni016[23]", name):
+        quiet = (-2 * family.scale, 0.5 if family.name == "Keldal" else 0)
     elif family.name == "Keldom" and re.match(r"[Qq]\b", name) and not name.endswith(".sword"):
         quiet = (-30 * family.scale, 0.4)
     else:
         quiet = (-1e9, 0)
+    rows = by_hand(family.name, name, change.up > 0)
+    if family.name == "Keldal" and name[0] in "Ss" and change.up < 0 and any(kinds):
+        rows = ()  # the walls beside the windows are thin already
     done = reweigh(
         [cs[i] for i in rest],
         [kinds[i] for i in rest],
@@ -512,7 +542,7 @@ def drawn(job):
         family.scale,
         quiet,
         ring and [c for c, k in zip(ring, inlay(name, ring, family.scale)) if not k],
-        by_hand(family.name, name, change.up > 0),
+        rows,
     )
     done = dict(zip(rest, done)) | wavy
     if family.name == "Keldom" and re.match(r"[Qq]\.sword", name):
@@ -529,6 +559,10 @@ def drawn(job):
     if name.endswith(".word") and change.up > 0:
         cs = spread(cs, 120 * change.up * family.scale / 2)
     cs = apart(name, cs, family, change)
+    if family.name == "Keldal" and name == "k.tail" and change.up < 0:
+        # the slit leaves a full strip on its right
+        low = [flat(c)[:, 1].min() < -20 and area(c) < 0 for c in contours]
+        cs = [[s - (7, 8) for s in c] if k else c for c, k in zip(cs, low)]
     if name in ("R.sword", "r.sword") and change.up > 0:
         # the sword keeps clear of the foot
         dx = 40 * change.up * family.scale

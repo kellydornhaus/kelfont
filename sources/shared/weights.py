@@ -347,7 +347,11 @@ def moves(contours, change, every_height, scale, blade=(), quiet=(-1e9, 0), ring
             was = np.array(way, float)
             for i, s in enumerate(c):
                 j = (i + 1) % len(c)
-                for a, b in ((i, j), (j, i)):
+                for a, b, at in ((i, j, i), (j, i, j)):
+                    # a smooth point is no end
+                    u, v = c[at - 1][-1] - c[at - 1][-2], c[at][1] - c[at][0]
+                    if u @ v > 0.8 * np.hypot(*u) * np.hypot(*v):
+                        continue
                     # the flared end of an arm grows with the arm
                     if len(s) == 4 and np.hypot(*was[a]) < 8 * scale < 0.8 * np.hypot(*was[b]):
                         way[a] = 0.9 * was[b]
