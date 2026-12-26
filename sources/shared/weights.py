@@ -104,15 +104,21 @@ class Edges:
                 key += [(i, j, k / n, (k + 1) / n) for k in range(n)]
         self.a, self.b, self.key = np.vstack(a), np.vstack(b), key
         self.d = self.b - self.a
+        self.size = np.hypot(*self.d.T)
 
-    def hit(self, o, d):
-        """Distance to the first edge from o along d and where on it: (contour, segment, t)."""
+    def hit(self, o, d, facing=False):
+        """Distance to the first edge from o along d and where on it: (contour, segment, t).
+
+        facing: pass over edges that do not look back along d.
+        """
         e = self.a - o
         den = d[0] * self.d[:, 1] - d[1] * self.d[:, 0]
         with np.errstate(divide="ignore", invalid="ignore"):
             r = (e[:, 0] * self.d[:, 1] - e[:, 1] * self.d[:, 0]) / den
             u = (e[:, 0] * d[1] - e[:, 1] * d[0]) / den
         ok = (np.abs(den) > 1e-12) & (r > 0) & (u >= -1e-9) & (u <= 1 + 1e-9)
+        if facing:
+            ok &= den < -0.5 * self.size
         if not ok.any():
             return None
         i = int(np.where(ok, r, np.inf).argmin())
@@ -125,15 +131,19 @@ def gain(edges, at, n, change, scale, t=None):
     e = scale  # step off the edge, past the error of its straight pieces
     u = 1000 * scale
     inner = [edges.hit(p - n * e, -n) for p in at]
-    outer = [edges.hit(p + n * e, n) for p in at]
+    outer = [edges.hit(p + n * e, n, True) for p in at]
     t = t or float(np.median([h[0] + e if h else 60 * scale for h in inner]))
     g = (
-        min(t, 0.185 * u) * change.up / 2 * n[0] ** 2
+        min(t, 0.185 * u) * change.up / 2 * abs(n[0])
         + min(t, 0.095 * u) * change.level / 2 * n[1] ** 2
     )
+    m = at[len(at) // 2] - n * min(18 * scale, 0.4 * t)
+    across = [edges.hit(m, d) for d in (right(n), -right(n))]
+    if all(across) and across[0][0] + across[1][0] < 0.6 * t:
+        g = 0  # the end of a stroke, not its side
     if g > 0:
         w = min((h[0] + e for h in outer if h), default=u)
-        g = min(g, w * float(np.interp(w, [0.03 * u, 0.12 * u], [0.1, 0.24])))
+        g = min(g, w * float(np.interp(w, [0.03 * u, 0.14 * u], [0.04, 0.28])))
     return g
 
 
@@ -142,8 +152,16 @@ def held(p, n, heights, scale):
     if abs(n[1]) < 0.9:
         return False
     if n[1] < 0:
-        return -26 * scale <= p[1] <= 15 * scale
-    return any(h - 15 * scale <= p[1] <= h + 26 * scale for h in heights)
+        return -26 * scale <= p[1] <= 24 * scale
+    return any(h - 24 * scale <= p[1] <= h + 26 * scale for h in heights)
+
+
+def near(p, n, heights, scale):
+    """How freely a curve moves near a foot or a head: 0 on the line, 1 well away from it."""
+    lines = [-p[1]] if n[1] < 0 else [p[1] - h for h in heights]
+    d = min((abs(v) for v in lines), default=1e9)
+    far = float(np.interp(d, [24 * scale, 110 * scale], [0, 1]))
+    return 1 - (1 - far) * float(np.interp(abs(n[1]), [0.5, 0.9], [0, 1]))
 
 
 def tip(s, heights, scale):
@@ -179,6 +197,9 @@ def serif(c, way, i, side, free, edges, change, scale):
         g = gain(
             edges, points(s, (0.3, 0.5, 0.7)), np.array([side, 0.0]), change, scale, 135 * scale
         )
+        if path:  # beside a curved waist it keeps its overhang, up to a point
+            waist = way[(path[0] + 1) % n if ahead else path[0]][0] * side
+            g = float(np.clip(waist, min(g, 1.5 * g), max(g, 1.5 * g)))
         side_way, path = side * g, []
     lift = free * change.level * abs(s[1][1] - s[0][1])
     for q in path:
@@ -196,11 +217,13 @@ def serif(c, way, i, side, free, edges, change, scale):
     way[i if ahead else j] = np.array([ends, 0.0])
 
 
-def moves(contours, change, heights, scale):
+def moves(contours, change, every_height, scale, blade=(), quiet=-1e9):
     """The way each corner point goes: one array of (point, 2) for each contour."""
-    edges, out = Edges(contours), []
+    edges, out, every = Edges(contours), [], []
+    beside = blade and Edges(blade)
     for c in contours:
-        ends = []
+        ends, top = [], max(p[1] for s in c for p in s)
+        heights = [h for h in every_height if h > top - 40 * scale] or every_height
         for s in c:
             straight = len(s) == 2
             size = np.hypot(*(s[-1] - s[0]))
@@ -208,6 +231,8 @@ def moves(contours, change, heights, scale):
                 n = right(start(s))
                 g = gain(edges, points(s, (0.12, 0.3, 0.5, 0.7, 0.88)), n, change, scale)
                 g = 0 if held(points(s, [0.5])[0], n, heights, scale) else g
+                if blade and (h := beside.hit(points(s, [0.5])[0], n)) and h[0] < 60 * scale:
+                    g = 0  # the cut that a sword lies in
                 ends.append((n, g, n, g, size))
                 continue
             row = []
@@ -216,8 +241,12 @@ def moves(contours, change, heights, scale):
                 g = gain(edges, [p], n, change, scale)
                 m = right(d)
                 q = s[0] if t < 0.5 else s[-1]
-                row += [m, 0 if held(q, m, heights, scale) else g]
+                row += [m, 0 if held(q, m, heights, scale) else g * near(q, m, heights, scale)]
             ends.append((*row, size))
+        every.append(ends)
+    level_up(contours, every, scale)
+    heights = every_height
+    for c, ends in zip(contours, every):
         way = []
         for i in range(len(c)):
             (*_, n1, g1, _), (n2, g2, *_) = ends[i - 1], ends[i]
@@ -228,7 +257,7 @@ def moves(contours, change, heights, scale):
                 g = 0 if 0 in (g1, g2) and abs(n1[1]) > 0.9 else g
                 way.append(unit(n1 + n2) * g)
                 continue
-            most = 2.2 * max(abs(g1), abs(g2), 0.01)
+            most = 3.2 * max(abs(g1), abs(g2), 0.01)
             if (g1 == 0) != (g2 == 0):
                 # one side stays: slide along it, no further than a blunt corner would
                 n, m, g = (n1, n2, g2) if g1 == 0 else (n2, n1, g1)
@@ -237,14 +266,123 @@ def moves(contours, change, heights, scale):
                 level = abs(n[1]) > 0.9  # a foot or a head keeps its line exactly
                 way.append((np.array([d[0], 0]) if level else d) * np.clip(w, -most, most))
                 continue
-            v = np.linalg.lstsq(np.array([n1, n2]), np.array([g1, g2]), rcond=0.12)[0]
-            way.append(v * min(1, most / max(np.hypot(*v), 1e-9)))
+            # both sides keep their distance; at a sharp corner the more upright side stays
+            # true and the other gives way
+            (n, g), (m, k) = sorted(((n1, g1), (n2, g2)), key=lambda r: -abs(r[0][0]))
+            d = right(n)
+            slide = (k - g * (n @ m)) / (d @ m) if abs(d @ m) > 0.02 else 0
+            v = n * g + d * np.clip(slide, -most, most)
+            if peak(c, i, heights, scale):
+                v[1] = 0
+            way.append(v)
+        for i in range(len(c)):
+            boss(c, way, i, ends, scale)
+        slabs(c, way, scale)
         for i, s in enumerate(c):
+            blunt(c, way, i, ends, heights, scale)
             if flag := tip(s, heights, scale):
                 side, free = flag
                 serif(c, way, i, side, free, edges, change, scale)
-        out.append(shut(c, np.array(way)))
+        way = np.array(way)
+        way[[s[0][1] < quiet for s in c]] = 0
+        out.append(shut(c, together(c, way, scale)))
     return edges, out
+
+
+def level_up(contours, every, scale):
+    """Straight edges on one line, such as a stem above and below an arm, move alike."""
+    rows = {}
+    for c, ends in zip(contours, every):
+        for k, (s, e) in enumerate(zip(c, ends)):
+            n = e[0]
+            if len(s) == 2 and e[1] and max(abs(n)) > 0.9995 and e[-1] > 12 * scale:
+                a = int(abs(n[0]) < 0.5)
+                rows.setdefault((a, n[a] > 0, round(s[0][a] / scale)), []).append((e[-1], ends, k))
+    for row in rows.values():
+        size, best, k = max(row, key=lambda r: r[0])
+        g = best[k][1]
+        for size, ends, k in row:
+            n = ends[k][0]
+            ends[k] = (n, g, n, g, size)
+
+
+def peak(c, i, heights, scale):
+    """True for a point of an arch or a V, which keeps its height."""
+    p, a, b = c[i][0], -end(c[i - 1]), start(c[i])
+    if a[1] * b[1] <= 0.02:
+        return False
+    if a[1] < 0:
+        return any(h - 4 * scale < p[1] < h + 60 * scale for h in heights)
+    return -60 * scale < p[1] < 4 * scale
+
+
+def boss(c, way, i, ends, scale):
+    """The small point on a crossbar rides on the bar and keeps its size."""
+    n = len(c)
+    j, k = (i + 1) % n, (i + 2) % n
+    for s in (c[i], c[j]):
+        d = np.abs(s[-1] - s[0])
+        if len(s) != 2 or not 8 * scale < np.hypot(*d) < 45 * scale or min(d) < 0.3 * max(d):
+            return
+    a, b = c[i][-1] - c[i][0], c[j][-1] - c[j][0]
+    if a[0] * b[0] < 0 or a[1] * b[1] > 0 or abs(c[i][0][1] - c[j][-1][1]) > 3 * scale:
+        return
+    n1, g1, n2, g2 = ends[i - 1][2], ends[i - 1][3], ends[k][0], ends[k][1]
+    if min(abs(n1[1]), abs(n2[1])) < 0.6:
+        return
+    up = np.sign(n1[1]) * (g1 + g2) / 2
+    for q in (i, j, k):
+        way[q] = np.array([0.0, up])
+
+
+def slabs(c, way, scale):
+    """The top of a serif, level but slightly hollow, goes up or down in one piece."""
+    n = len(c)
+    level = [min(abs(start(s)[0]), abs(end(s)[0])) > 0.94 for s in c]
+    if all(level):
+        return
+    first = level.index(False)
+    run = []
+    for k in range(first + 1, first + n + 1):
+        if level[k % n]:
+            run.append(k % n)
+            continue
+        if len(run) > 1:
+            a, b = c[run[0]], c[run[-1]]
+            corner = abs(end(c[run[0] - 1])[0]) < 0.5 and abs(start(c[k % n])[0]) < 0.5
+            if corner and np.hypot(*(b[-1] - a[0])) < 260 * scale:
+                ends = [*run, k % n]
+                up = np.mean([way[q][1] for q in ends])
+                for q in ends:
+                    way[q][1] = up
+        run = []
+
+
+def blunt(c, way, i, ends, heights, scale):
+    """The short flat top of a beak keeps its width and goes with the face of the beak."""
+    s, j, h = c[i], (i + 1) % len(c), (i - 1) % len(c)
+    n = right(start(s))
+    if len(s) != 2 or ends[i][-1] > 45 * scale or not held(s[0], n, heights, scale):
+        return
+    before, after = len(c[h]) == 2, len(c[j]) == 2
+    if before != after:
+        way[i][0] = way[j][0] = (way[i] if before else way[j])[0]
+
+
+def together(c, way, scale):
+    """The ends of a tiny piece move as one, so that it cannot turn into a nick."""
+    n, tiny = len(c), [np.hypot(*(s[-1] - s[0])) < 6 * scale for s in c]
+    if not any(tiny) or all(tiny):
+        return way
+    first = tiny.index(False)
+    run = []
+    for k in range(first + 1, first + n + 1):
+        run.append(k % n)
+        if not tiny[k % n]:
+            if len(run) > 1:
+                way[run] = way[run].mean(0)
+            run = []
+    return way
 
 
 def shut(c, way):
@@ -317,16 +455,18 @@ def set_in(c, edges, way, scale):
     return [(s - mid) @ turn + mid + shift * d for s in c]
 
 
-def reweigh(contours, inlay, change, heights, scale=1.0):
+def reweigh(contours, inlay, change, heights, scale=1.0, quiet=-1e9):
     """New contours, piece for piece like the old.
 
     inlay: "" for the letter itself, "in" for a contour inside a stroke, "own" for an
-    ornament that stands by itself and is only carried along.
+    ornament in an opening, "top" for a crown and "blade" for a sword.
+    quiet: a hook below this height, such as a cedilla, stays as it is.
     """
     solid = [c for c, i in zip(contours, inlay) if not i]
     if not solid:
         return contours
-    edges, way = moves(solid, change, heights, scale)
+    blade = [c for c, i in zip(contours, inlay) if i == "blade"]
+    edges, way = moves(solid, change, heights, scale, blade, quiet)
     grown = []
     for c, w in zip(solid, way):
         p = [s[0] + v for s, v in zip(c, w)]
@@ -338,15 +478,71 @@ def reweigh(contours, inlay, change, heights, scale=1.0):
             next(grown) if not inner else set_in(c, edges, way, scale) if inner == "in" else None
         )
     k = np.array([change.wide, 1])
-    own = [c for c, i in zip(contours, inlay) if i == "own"]
-    away = 0
-    if own:
-        x = np.vstack([s for c in own for s in c])[:, 0]
-        away = (x.min() + x.max()) / 2 * (change.wide - 1)
-    return [
-        [s + (away, 0) for s in old] if c is None else [s * k for s in c]
-        for c, old in zip(out, contours)
+    out = [c and [s * k for s in c] for c in out]
+    out = [
+        c or (carried(old, contours, inlay, i, change) if i in ("top", "blade") else None)
+        for c, old, i in zip(out, contours, inlay)
     ]
+    own = [c for c, i in zip(contours, inlay) if i == "own"]
+    if own:
+        place = settle(own, edges, Edges([c for c, i in zip(out, inlay) if c and not i]), change)
+        out = [c or place(old) for c, old in zip(out, contours)]
+    return out
+
+
+def through(blade, letter):
+    """True for a sword that hangs in a ring and passes over it."""
+    top = [max(q[1] for c in cs for s in c for q in s) for cs in (blade, letter)]
+    return top[0] > 0.62 * top[1]
+
+
+def carried(contour, contours, inlay, kind, change):
+    """A crown goes along as it is; a sword gets broader and moves off by what the letter grows."""
+    p = np.vstack([s for c, i in zip(contours, inlay) if i == kind for s in c])
+    lo, hi = p.min(0), p.max(0)
+    mid = (lo + hi) / 2
+    if kind == "top":
+        return [s + (mid[0] * (change.wide - 1), 0) for s in contour]
+    axis = np.linalg.eigh(np.cov(p.T))[1].T[1]
+    axis = axis * np.sign(-axis[1])  # towards the point
+    d = right(axis)
+    # through a ring it stays as it is; below an arm it gets broader and makes room
+    mine, letter = ([c for c, i in zip(contours, inlay) if i == k] for k in (kind, ""))
+    free = not through(mine, letter)
+    turn = np.eye(2) + 0.32 * free * change.up * np.outer(d, d)
+    room = 0.04 * free
+    away = axis * room * change.up * np.hypot(*(hi - lo))
+    return [((s - mid) @ turn + mid + away) * (change.wide, 1) for s in contour]
+
+
+def settle(own, before, after, change):
+    """Keep an ornament in the middle of its opening, and small enough for it."""
+    p = np.vstack([s for c in own for s in c])
+    lo, hi = p.min(0), p.max(0)
+    mid = (lo + hi) / 2
+    side = np.array([1.0, 0])
+
+    def room(edges, x):
+        out = []
+        for d in (-side, side):
+            hits = [
+                edges.hit(np.array([x, mid[1] + f * (hi - lo)[1]]), d)
+                for f in (-0.3, -0.15, 0, 0.15, 0.3)
+            ]
+            hits = [h[0] for h in hits if h]
+            out.append(min(hits) if hits else None)
+        return out
+
+    x = mid[0] * change.wide
+    (a, b), (c, d) = room(before, mid[0]), room(after, x)
+    size = 1.0
+    if a and b and c and d:
+        x += ((d - c) - (b - a) * (c + d) / (a + b)) / 2
+        size = float(np.clip((c + d) / (a + b), 0.84, 1.06))
+    elif a and c:
+        x += a - c
+        size = float(np.clip(1 - 0.3 * change.up, 0.84, 1.06))
+    return lambda contour: [(s - mid) * size + (x, mid[1]) for s in contour]
 
 
 def mixed(a, b, t):

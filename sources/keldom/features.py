@@ -27,7 +27,7 @@ PAIRED = LIGATURES | MORE
 
 # a sword is not drawn before these, which reach below the line themselves
 BELOW_LINE = set(
-    "comma semicolon quotesinglbase quotedblbase parenleft parenright bracketleft bracketright "
+    "period ellipsis comma semicolon quotesinglbase quotedblbase parenleft parenright bracketleft bracketright "
     "braceleft braceright slash backslash bar brokenbar underscore Q q Q.jewel q.jewel Q.crown "
     "Q.plain q.plain parenright.case bracketright.case braceright.case".split()
 )

@@ -9,7 +9,7 @@ from pathlib import Path
 import tracery as t
 
 sys.path.append(str(Path(__file__).resolve().parent.parent / "shared"))
-from weights import Change, from_skia, reweigh, to_skia  # noqa: E402
+from weights import Change, from_skia, reweigh, to_skia
 
 ROSE, ARCH, TAIL, PLAIN = "rose", "arch", "tail", "plain"
 TAGS = {ROSE: "ss01", ARCH: "ss02", TAIL: "ss03", PLAIN: "ss04"}
@@ -48,6 +48,8 @@ def rosed(c):
         "C": (pick(318, 246), pick(98, 80)),
         "G": (pick(300, 232), pick(92, 74)),
     }[c.upper()]
+    if d.small and not d.lights:
+        d.lights.append(t.leaf(d.x, 276, 29, 76))
     return d, shape, rose(x, d.h / 2 + (12 if c.upper() == "G" else 0), r, d.small)
 
 
@@ -109,8 +111,8 @@ def arched(c):
         a, b = x + w / 2, r - w / 2
         y = h * 0.4
         arch = t.cut(
-            lancet(a - 3, b + 3, y, y + max(th * 1.15, h * 0.1), y + h * 0.33),
-            lancet(a, b, y - 9, y, y + h * 0.33 - th * 1.55),
+            lancet(a - 3, b + 3, y - h * 0.045, y + max(th * 1.15, h * 0.1), y + h * 0.33),
+            lancet(a, b, y - h * 0.045 - 9, y - h * 0.045, y + h * 0.33 - th * 1.55),
         )
         shape = t.union(d.stem(x), d.stem(r), arch)
         if d.small:
@@ -148,6 +150,7 @@ def tailed(c):
     lift = 1.0 if not t.TEXT else 1.06
     if big == "Q":
         shape, r = d.oval()
+        low = shape.bounds[1] / k + 0.5
         lights = [d.rib(r), d.rib(r, True)] if not d.small else [t.leaf(54, d.h / 2, 29, 73)]
         tail = scaled(
             k,
@@ -156,7 +159,8 @@ def tailed(c):
             (556, -128, 730, -152, 930, -84),
             (936, -98),
             (800, -196 * lift, 560, -238 * lift, 420, -128),
-            (350, -72, 320, 20, 196, 28),
+            (366, -74, 356, low, 300, low),
+            (196, 28),
         )
         lights.append(
             scaled(
@@ -166,7 +170,7 @@ def tailed(c):
         return d, t.union(shape, tail), lights
     if big == "R":
         d.R("P")
-        body = getattr(d, "R")("P")
+        body = d.R("P")
         d.lights = d.lights[:2]
         tail = scaled(
             k,
@@ -281,7 +285,7 @@ def more_pairs(seq):
             t.box(shared, 0, u - f - 12, 16 * k),
             t.box(shared, h - 16 * k, u - f - 12, h),
         )
-    if pair in ("NE", "ND", "UR"):
+    if pair in ("NE", "ND"):
         # a heavy stem takes the place of the thin one
         r = (x + d.choose(380, 290) if pair[0] == "N" else d.choose(565, 432)) - t.draw(a).bounds[0]
         delta = r - th / 2 - f
@@ -292,8 +296,9 @@ def more_pairs(seq):
         return t.union(first, t.move(second, delta))
     if pair == "LL":
         delta = u - 72 * k
-        first = t.cut(first, t.box(u - 163 * k, 0, u + 1, 267 * k))
-        return t.union(first, t.move(second, delta), t.box(u - 164 * k, 0, delta + x, th))
+        first = t.cut(first, t.box(f + w + 2, 0, u + 1, 267 * k))
+        second = t.cut(second, t.box(-2, th, f, h * 0.4))
+        return t.union(first, t.move(second, delta), t.box(f + w - 5, 0, delta + x, th))
     if pair == "OO":
         body = d.oval()[0]
         shift = d.choose(451, 340)
@@ -303,6 +308,7 @@ def more_pairs(seq):
         return t.cut(t.union(body, t.move(body, shift)), *lights)
     if pair in ("ST", "CT"):
         q = t.cut(second, t.box(-1, h - 182, 161.5, h + 5))
+        first = t.cut(first, t.box(u - 60, h, u + 20, h + 30))  # the bar runs on from the beak
         return t.union(
             first, t.move(q, u - 39), t.box(330 if pair[0] == "S" else 392, h - th, u + 126, h)
         )
@@ -333,7 +339,7 @@ def more_pairs(seq):
     raise ValueError(seq)
 
 
-MORE = ["TE", "te", "th", "NE", "ne", "ND", "nd", "ME", "me", "UR", "ur", "EA", "ea", "LO", "Lo", "he", "ll", "la", "oo", "st", "ct"]  # fmt: skip
+MORE = ["TE", "te", "th", "NE", "ne", "ND", "nd", "ME", "me", "EA", "ea", "LO", "Lo", "he", "ll", "la", "oo", "st", "ct"]  # fmt: skip
 
 
 def dotted():
@@ -424,14 +430,14 @@ def solid(c):
 
 # ---- layout -----------------------------------------------------------------
 
-LOW = ", ; ‚ „ ( ) [ ] { } / \\ | _ Q q".split()
+LOW = [".", "…", ",", ";", "‚", "„", "(", ")", "[", "]", "{", "}", "/", "\\", "|", "_", "Q", "q"]
 
 
 def layout(names, chars):
     """Feature code for everything drawn here."""
     fig = [t.gname(c) for c in t.DIGITS]
     up, down = ([f"{n}.{k}" for n in fig] for k in ("sups", "dnom"))
-    every = lambda ns: "[" + " ".join(ns) + "]"  # noqa: E731
+    every = lambda ns: "[" + " ".join(ns) + "]"
     have = set(chars)
     lower = [
         (c, c.lower()) for c in chars if c.isupper() and len(c.lower()) == 1 and c.lower() in have

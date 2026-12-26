@@ -154,7 +154,7 @@ def sword_k(P):
     arm = clip(arm, poly((a, 0), (W + 99, 0), (W + 99, h), (a, h)))
     body = union(stroke(P, a, a, P.stem, bl=s, br=s * 0.7, tl=s, tr=s * 0.7), arm)
     y = h * 0.455
-    start = (x + (y - h * 0.36) * slope + P.hair * 0.72 + h * 0.055, y - h * 0.035)
+    start = (x + (y - h * 0.36) * slope + P.hair * 0.72 + h * 0.077, y - h * 0.052)
     ink, cuts = sword(P, start, (W + h * 0.13, -h * 0.33), P.stem * 0.92, h * 0.125, h * 0.13)
     marks = [m for m in flat(LETTERS["K"](P)[1]) if as_skia(m).bounds[2] < x + 1]
     return union(cut(body, grow(ink, apart(P))), ink), [*marks, *cuts]

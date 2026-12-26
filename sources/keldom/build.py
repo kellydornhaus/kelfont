@@ -180,7 +180,7 @@ def main():
     data = outlines.load()
     print(f"outlines {time.time() - t:.1f} s")
     jobs = [(s, d, ttf, DIST) for s, d in data.items() for ttf in (False, True)]
-    with ProcessPoolExecutor(4) as pool:
+    with ProcessPoolExecutor(2) as pool:
         for p in pool.map(make, jobs):
             print(p)
     print(f"built in {time.time() - t:.1f} s")

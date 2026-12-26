@@ -9,10 +9,11 @@ are made from it by weights.py; every other weight is a mix of these three.
 
 import copy
 import io
+import re
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import freetype
@@ -47,6 +48,8 @@ class Family:
     scale: float  # units in a thousandth of the size
     error: float  # units a quadratic curve may stray
     grid: float  # what the points of the curves are rounded to
+    light: Change  # the lightest weight
+    heavy: Change  # and the heaviest
 
     @property
     def ends(self):
@@ -63,6 +66,8 @@ FAMILIES = {
         2,
         0.5,
         1,
+        Change(up=-0.22, level=-0.17, wide=0.985, air=0.7),
+        Change(up=0.44, level=0.36, wide=1.08, air=0.7),
     ),
     "keldal": Family(
         "Keldal",
@@ -73,10 +78,10 @@ FAMILIES = {
         1,
         0.34,
         1 / 64,
+        Change(up=-0.26, level=-0.2, wide=0.985, air=0.7),
+        Change(up=0.33, level=0.28, wide=1.06, air=0.7),
     ),
 }
-LIGHT = Change(up=-0.26, level=-0.2, wide=0.985, air=0.7)
-HEAVY = Change(up=0.33, level=0.28, wide=1.06, air=0.7)
 STEM = 160  # of a capital, in thousandths; the sides follow it
 
 
@@ -96,6 +101,12 @@ def read(glyphs, name):
             if np.hypot(*(a[-1] - p)) > 0 or op == "curveTo":
                 c.append(np.array([p, *a]))
             p = a[-1]
+        elif op == "qCurveTo":
+            # quadratic pieces with implied points between their handles
+            for k, q in enumerate(a[:-1]):
+                r = a[-1] if k == len(a) - 2 else (q + a[k + 1]) / 2
+                c.append(np.array([p, p + (q - p) * 2 / 3, r + (q - r) * 2 / 3, r]))
+                p = r
         elif c:
             if np.hypot(*(p - first)) > 1e-6:
                 c.append(np.array([p, first]))
@@ -120,7 +131,7 @@ def width(c):
 
 
 RAISED = {"uni00B9", "uni00B2", "uni00B3", *(f"uni{i:04X}" for i in range(0x2070, 0x207A))}
-SMALL_PRINT = set("onehalf onequarter threequarters percent perthousand ordfeminine ordmasculine copyright registered trademark uni2116 numero at at.case currency degree section".split())  # fmt: skip
+SMALL_PRINT = {"onehalf", "onequarter", "threequarters", "percent", "perthousand", "ordfeminine", "ordmasculine", "copyright", "registered", "trademark", "uni2116", "numero", "at", "at.case", "currency", "degree", "section"}  # fmt: skip
 ORNAMENTS = {"crown", "dividerleft", "dividerright", "dividermiddle", "leaf", "star"}
 ORNAMENTS |= {f"uniE00{i}" for i in range(6)}
 
@@ -133,6 +144,39 @@ def within(small, large):
     return (large.min(0) < small.min(0)).all() and (large.max(0) > small.max(0)).all()
 
 
+# signs with much ink in little room change less than the letters, as signs do
+CALM = dict.fromkeys(["ampersand", "sterling", "Euro", "dollar", "section"], 0.62)
+CALM |= dict.fromkeys(["at", "zero.slash", "zero.slash.tnum"], 0.55)
+CALM |= dict.fromkeys(["braceleft", "braceright"], 0.4)
+CALM |= dict.fromkeys(["one", "one.tnum", "seven", "four", "four.tnum", "seven.tnum"], 0.85)
+CALM |= dict.fromkeys(["Oslash", "oslash", "Hbar", "hbar", "yen", "cent"], 0.8)
+
+WORDS = {"joinTHE", "joinOF", "joinAND", "joinOF_THE", "joinFROM"}
+ROUND = {"at", "copyright", "registered", "currency", "degree"}
+
+
+def dot(c, scale):
+    """A period, or the dot of a letter: small and about as wide as high."""
+    w, h = np.ptp(flat(c), axis=0)
+    return max(w, h) < 200 * scale and 0.75 < w / h < 1.34 and area(c) > 0.55 * w * h
+
+
+def wave(c, scale):
+    """The wave of a tilde: low and wide."""
+    w, h = np.ptp(flat(c), axis=0)
+    return w > 1.6 * h and h < 260 * scale
+
+
+def swollen(c, change, scale, share=0.55):
+    """A dot grows evenly from its middle, or from the line it stands on."""
+    p = flat(c)
+    lo, hi = p.min(0), p.max(0)
+    k = 1 + share * change.up
+    foot = lo[1] if abs(lo[1]) < 30 * scale else (lo[1] + hi[1]) / 2
+    mid = np.array([(lo[0] + hi[0]) / 2, foot])
+    return [(s - mid) * k + (mid[0] * change.wide, foot) for s in c]
+
+
 def inlay(name, contours, scale):
     """What each contour is: "" for the letter, "in" for a stone or window, "own" for an ornament."""
     if raised(name) or name in SMALL_PRINT or name.endswith((".plain", ".plain.tnum", ".dnom")):
@@ -142,6 +186,18 @@ def inlay(name, contours, scale):
         a, w = area(c), width(c)
         thin = w < 70 * scale if a < 0 else w < 56 * scale and a < 9000 * scale**2
         out.append("in" if thin else "")
+    # the ring of a cut stone is wider than a plain window
+    for k, c in enumerate(contours):
+        if (
+            not out[k]
+            and area(c) < 0
+            and width(c) < 115 * scale
+            and any(
+                area(d) > 0 and width(d) < 56 * scale and within(q, flats[k])
+                for d, q in zip(contours, flats)
+            )
+        ):
+            out[k] = "in"
     # a dot over a letter is not an inlay: it lies in no hole
     holes = [p for c, p, i in zip(contours, flats, out) if i and area(c) < 0]
     for k, c in enumerate(contours):
@@ -159,7 +215,7 @@ def inlay(name, contours, scale):
         if beam or top or middle:
             for j, p in enumerate(flats):
                 if j == k or within(p, flats[k]):
-                    out[j] = "own"
+                    out[j] = "blade" if beam else "top" if top else "own"
     return out
 
 
@@ -171,17 +227,42 @@ def drawn(job):
     if name in ORNAMENTS:
         return contours, advance
     heights, dy = family.heights, 0
+    calm = CALM.get(name.replace(".plain", "").replace(".case", ""), 1)
+    if name.endswith(".word") or name in WORDS:
+        calm = 0.7
+    change = replace(change, up=change.up * calm, level=change.level * calm)
     if raised(name):
         dy = family.heights[0] - family.small
     if raised(name) or name.endswith(".dnom"):
         heights = (family.small,)
     side = change.up * STEM * family.scale / 2 * change.air if advance else 0
-    if name.endswith((".tnum", ".tab")) and change.up > 0:
-        side += 40 * change.up * family.scale  # these are never kerned, and 44 must not touch
+    if name.endswith((".tnum", ".tab")):
+        # these are never kerned, and 44 must not touch
+        side = max(side, 0) + 40 * abs(change.up) * family.scale
     cs = [[s - (0, dy) for s in c] for c in contours]
-    cs = reweigh(cs, inlay(name, cs, family.scale), change, heights, family.scale)
+    if name == "asterisk":
+        cs = [swollen(c, change, family.scale, 0.3) for c in contours]
+        return [[s + (side, 0) for s in c] for c in cs], advance * change.wide + 2 * side
+    if name in ROUND:
+        heights = ()
+    kinds = inlay(name, cs, family.scale)
+    if "tilde" in name.lower():
+        # a wave is too thin and bent to change as much as a letter
+        waves = [k for k, c in enumerate(cs) if wave(c, family.scale)]
+        less = replace(change, up=change.up * 0.3, level=change.level * 0.3)
+        wavy = {k: reweigh([cs[k]], [""], less, (), family.scale)[0] for k in waves}
+    else:
+        wavy = {}
+    dots = [not k and dot(c, family.scale) for c, k in zip(cs, kinds)]
+    rest = [i for i, d in enumerate(dots) if not d and i not in wavy]
+    quiet = -2 * family.scale if re.search("cedilla|ogonek", name) else -1e9
+    done = reweigh(
+        [cs[i] for i in rest], [kinds[i] for i in rest], change, heights, family.scale, quiet
+    )
+    done = dict(zip(rest, done)) | wavy
+    cs = [done[i] if i in done else swollen(c, change, family.scale) for i, c in enumerate(cs)]
     if raised(name) or name.endswith(".dnom"):
-        side *= 0.6
+        side = side * 0.6 + max(change.up, 0) * 30 * family.scale
     return [[s + (side, dy) for s in c] for c in cs], (advance * change.wide + 2 * side)
 
 
@@ -271,7 +352,7 @@ def quadratics(per, error):
 
 def truetype(font, master, curves):
     glyf = font["glyf"]
-    whole = lambda p: tuple(int(np.floor(v + 0.5)) for v in p)  # noqa: E731
+    whole = lambda p: tuple(int(np.floor(v + 0.5)) for v in p)
     for n, cs in curves.items():
         pen = TTGlyphPen(None)
         for c in cs:
@@ -462,15 +543,15 @@ def web(path):
 
 def style_files(family, style, out, pool):
     base = out / f"{family.name}-{style}"
-    otf = lambda: TTFont(base.with_suffix(".otf"))  # noqa: E731
-    ttf = lambda: TTFont(base.with_suffix(".ttf"))  # noqa: E731
+    otf = lambda: TTFont(base.with_suffix(".otf"))
+    ttf = lambda: TTFont(base.with_suffix(".ttf"))
     first = otf()
     glyphs, metrics = first.getGlyphSet(), first["hmtx"]
     names = first.getGlyphOrder()
     source = {n: (read(glyphs, n), metrics[n][0]) for n in names}
     lo, hi = family.ends
     masters = {family.present: Master(family, source)}
-    for w, change in ((lo, LIGHT), (hi, HEAVY)):
+    for w, change in ((lo, family.light), (hi, family.heavy)):
         jobs = [(family, n, c, a, change) for n, (c, a) in source.items()]
         new = dict(zip(names, pool.map(drawn, jobs, chunksize=24)))
         masters[w] = Master(family, new, change)
@@ -572,7 +653,7 @@ def style_files(family, style, out, pool):
 def main(which):
     start = time.time()
     out = ROOT / "sources" / which / "dist"
-    with ProcessPoolExecutor(6) as pool:
+    with ProcessPoolExecutor(2) as pool:
         for style in ("Display", "Text"):
             style_files(FAMILIES[which], style, out, pool)
     print(f"{time.time() - start:.0f} s")

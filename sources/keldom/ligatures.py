@@ -337,8 +337,11 @@ def TE(cap, small, P):
     c, h2 = P.width["T"] / 2, P.stem / 2
     d = c + P.H * 0.645 - stem(P, "E")
     x = d + stem(P, "E")
-    s = Set().put("T", P, hi=c + h2).put("E", P, d, lo=x - h2)
-    s.add(stroke(P, x, x, P.stem, y1=P.H * 0.6, bl=P.serif))
+    s = Set().put("T", P, hi=c + h2).put("E", P, d)
+    s.ink[-1] = cut(
+        s.ink[-1],
+        poly((d - 99, P.H * 0.4), (x - h2, P.H * 0.4), (x - h2, P.H + 50), (d - 99, P.H + 50)),
+    )
     s.add(stroke(P, c, c, P.stem, y1=P.H * 0.6, bl=P.serif, br=P.serif))
     s.add(head(P, c + h2 - 2, x)).level(P, c, x + P.width["E"] * 0.3)
     return s.done(c + P.H * 0.3)

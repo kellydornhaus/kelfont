@@ -1,4 +1,7 @@
-"""Look for faults in the outlines of a new weight: python sound.py PRESENT NEW [WEIGHT]
+"""Look for faults in the outlines of a new weight.
+
+    python sound.py PRESENT NEW            two fonts with the same points
+    python sound.py VARIABLE WEIGHT...     a variable font, against its first weight
 
 Reports contours that cross themselves or another, smooth points that became corners,
 and pieces that turned round.
@@ -8,7 +11,6 @@ import sys
 
 import numpy as np
 from fontTools.ttLib import TTFont
-from fontTools.varLib.instancer import instantiateVariableFont
 from shapely.geometry import Polygon
 
 from files import area, flat, read
@@ -23,11 +25,9 @@ def turns(c):
     return out
 
 
-def faults(old, new):
-    size = old["head"].unitsPerEm / 1000
-    a, b = old.getGlyphSet(), new.getGlyphSet()
+def faults(a, b, names, size):
     out = []
-    for n in old.getGlyphOrder():
+    for n in names:
         one, two = read(a, n), read(b, n)
         shapes = []
         for c, d in zip(one, two):
@@ -53,10 +53,14 @@ def faults(old, new):
 
 
 if __name__ == "__main__":
-    new = TTFont(sys.argv[2])
-    if len(sys.argv) > 3:
-        new = instantiateVariableFont(new, {"wght": float(sys.argv[3])})
-    found = faults(TTFont(sys.argv[1]), new)
-    print(len(found), "faults")
-    for row in found:
-        print(*row)
+    font = TTFont(sys.argv[1])
+    names, size = font.getGlyphOrder(), font["head"].unitsPerEm / 1000
+    if "fvar" in font:
+        tests = [(w, font.getGlyphSet(location={"wght": float(w)})) for w in sys.argv[2:]]
+    else:
+        tests = [(p, TTFont(p).getGlyphSet()) for p in sys.argv[2:]]
+    for title, glyphs in tests:
+        found = faults(font.getGlyphSet(), glyphs, names, size)
+        print(title, len(found), "faults")
+        for row in found:
+            print("  ", *row)

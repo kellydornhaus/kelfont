@@ -123,7 +123,7 @@ def load():
     jobs = [(s, k) for s in STYLES for k in [*kinds, *added]]
     data = {s: ({}, {}, set()) for s in STYLES}
     later = {s: {} for s in STYLES}
-    with ProcessPoolExecutor(6) as pool:
+    with ProcessPoolExecutor(2) as pool:
         for (s, k), (o, c, i) in zip(jobs, pool.map(job, jobs)):
             (later[s] if k in added else data[s][0]).update(o)
             data[s][1].update(c)
