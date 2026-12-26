@@ -4,10 +4,12 @@ import unittest
 from functools import cache
 from itertools import pairwise
 
+import numpy as np
 import uharfbuzz as hb
 from fontTools.ttLib import TTFont
 
 from build import ROOT, STYLES
+from test_blocks import lines
 
 FAMILIES = ("Kelblok", "Kelblop")
 SETS = {
@@ -69,6 +71,25 @@ class Special(unittest.TestCase):
             names, _ = shape("Kelblop", text, ss03=1)
             self.assertEqual(len(set(names)), len(names))
             self.assertNotEqual(font["glyf"][names[0]], font["glyf"][names[-1]])
+
+    def test_special_letters_stand_apart(self):
+        for style in ("Thin", "Regular", "Black"):
+            font, _ = files("Kelblop", style)
+            for tag in ("ss02", "ss03", "ss04"):
+                for text in ("Xe", "Td", "HTd", "Ef", "HEf", "hj", "f1", "Lj", "HXv"):
+                    names, wide = shape("Kelblop", text, style, **{tag: 1})
+                    a, b = (
+                        np.concatenate(
+                            [
+                                np.linspace(c, np.roll(c, -1, 0), 9)
+                                for c in lines(font, n)
+                            ],
+                            axis=1,
+                        ).reshape(-1, 2)
+                        for n in names[-2:]
+                    )
+                    gap = np.hypot(*(a[:, None] - b - (wide[-2], 0)).T).min()
+                    self.assertGreater(gap, 9, (style, tag, text))
 
     def test_faces(self):
         names, _ = shape("Kelblop", "Oo0", ss05=1)
