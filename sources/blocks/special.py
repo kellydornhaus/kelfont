@@ -209,6 +209,8 @@ SHINE.get(n), 0.9 if n in ("X", "Y", "x") else 0.35,
 
         if n in "Vv":
             want = lambda *_: [(0, 0.5, 1.0)]
+        if n in "ij":  # these two stand close together
+            want = lambda *_: [(0, 0.3, 0.42)] if n == "i" else [(0, 0.6, 1.0)]
         out = shapes.tongues(
             self.g[n],
             want,
@@ -216,14 +218,15 @@ SHINE.get(n), 0.9 if n in ("X", "Y", "x") else 0.35,
             {100: 150, 400: 150, 900: 150},
             (20, 30, 40) if n in ("exclam", "question") else (46, 60, 34, 76, 20),
         )
-        return roomy(out, dict.fromkeys(out, 15)) if out and n in "ij" else out
+        return roomy(out, dict.fromkeys(out, 19)) if out and n in "ij" else out
 
     def bounced(self, n, way):
         g = self.g[n]
         x = {w: g.middle(w)[0] for w in g}
         r = dice(n, "bounce", way)[0]
         g = g.rotate(way * (3.2 + 2.5 * r), x, 300).shift(0, 48 * way + 6)
-        return roomy(g, {100: 7, 400: 8, 900: 10})
+        more = 9 if n in ("T", "V", "Y", "Z", "X") else 0
+        return roomy(g, {100: 7 + more, 400: 8 + more, 900: 10 + more})
 
     def faced(self, n):
         g = self.g[n]
@@ -402,7 +405,7 @@ ARM += [(k, True, 0.6) for k in (0.7, 0.4, 0.2)]
 SHINE = {"two": TOP, "seven": TOP, "S": TOP, "X": ARM, "Y": ARM, "x": ARM}
 HOLES = {*"ABDOPQRabdegopq", "zero", "four", "six", "eight", "nine", "ampersand"}
 STONES = {100: 17, 400: 26, 900: 28}
-ONCE = ("i", "l", "I", "exclam", "one", "j", "r", "t", "f")
+ONCE = ("question", "i", "l", "I", "exclam", "one", "j", "r", "t", "f")
 CRACK = {100: 42, 400: 56, 900: 60}
 FOOT = {100: 96, 400: 96, 900: 92}
 
@@ -449,13 +452,14 @@ def add(fam):
 
     full = {100: 84, 400: 176, 900: 178}
     thin = {100: 66, 400: 60, 900: 60}
+    hook = {100: 66, 400: 82, 900: 104}  # the hooks reach further than the bars
     foot = {100: 34, 400: 34, 900: 34}
     join = [
         ("O", full),
         ("o", full),
         ("T", thin),
         ("t", thin),
-        ("f", thin),
+        ("f", hook),
         ("L", foot),
     ]
     joined = {}
